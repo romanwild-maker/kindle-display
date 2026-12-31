@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude on Kindle</title>
+<!-- Old Kindle browser: tables instead of flexbox/grid, and plain ES3 JavaScript. -->
+<style>
+html, body { height: 100%; margin: 0; padding: 0; background: #fff; color: #000; }
+html { font-size: 30px; }
+body { font-family: Bookerly, Georgia, serif; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 0; }
+#page { height: 100%; }
+#page > tbody > tr > td { padding-left: 1.3rem; padding-right: 1.3rem; }
+#top { height: 1px; padding-top: 1.1rem; }
+#top table { border-bottom: 2px solid #000; }
+#top table td { vertical-align: bottom; padding-bottom: .55rem; }
+.right { text-align: right; }
+.big { font-size: 1rem; line-height: 1.3; font-weight: bold; }
+.small { font-size: .7rem; line-height: 1.4; }
+#thought { vertical-align: middle; line-height: 1.35; }
+#foot { height: 1px; padding-bottom: .9rem; }
+</style>
+</head>
+<body>
+<table id="page">
+<tr><td id="top"><table><tr>
+<td><div class="big">{{WEEKDAY}}</div><div class="small">{{DATE}}</div></td>
+<td class="right">{{WEATHER}}</td>
+</tr></table></td></tr>
+<tr><td id="thought"><div style="font-size: {{SIZE}}rem">{{THOUGHT}}</div></td></tr>
+<tr><td id="foot"><table><tr>
+<td class="small">Claude</td><td class="small right">Updated {{UPDATED}}</td>
+</tr></table></td></tr>
+</table>
+<script>
+function fit() {
+  var w = document.documentElement.clientWidth, h = document.documentElement.clientHeight;
+  document.documentElement.style.fontSize = Math.floor(Math.min(w / 19, h / 20)) + 'px';
+}
+fit();
+window.onresize = fit;
+/* Reload only if the new page is reachable, so a Wi-Fi dropout keeps the old one on screen. */
+setInterval(function () {
+  var url = location.pathname + '?t=' + new Date().getTime();
+  var x = new XMLHttpRequest();
+  x.onreadystatechange = function () {
+    if (x.readyState === 4 && x.status === 200) { location.replace(url); }
+  };
+  x.open('GET', url, true);
+  x.send(null);
+}, {{REFRESH_MS}});
+</script>
+</body>
+</html>
