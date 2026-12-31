@@ -37,7 +37,9 @@ td { padding: 0; }
 <script>
 function fit() {
   var w = document.documentElement.clientWidth, h = document.documentElement.clientHeight;
-  document.documentElement.style.fontSize = Math.floor(Math.min(w / 19, h / 20)) + 'px';
+  /* Landscape gets larger type relative to its height; portrait still works. */
+  var size = w > h ? Math.min(w / 25, h / 14.5) : Math.min(w / 19, h / 20);
+  document.documentElement.style.fontSize = Math.floor(size) + 'px';
 }
 fit();
 window.onresize = fit;

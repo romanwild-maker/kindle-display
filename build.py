@@ -43,7 +43,7 @@ def parse_weather(d):
 
 def render(thought, weather, now):
     text = thought["text"].strip()
-    size = "1.9" if len(text) < 90 else "1.55" if len(text) < 170 else "1.25"
+    size = "1.9" if len(text) < 90 else "1.55" if len(text) < 170 else "1"
     right = ""
     if weather:
         right = ('<div class="big">%(now)d&deg; %(sky)s</div>'
