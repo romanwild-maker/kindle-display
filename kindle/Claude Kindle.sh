@@ -86,13 +86,19 @@ watch_buttons() {
   done
 }
 
+awake() { lipc-set-prop com.lab126.powerd preventScreenSaver "$1" 2>/dev/null; }
+
+# Power model: Daily Display and the menu stay awake; Hue Control is allowed to sleep
+# (e-ink holds its image), so the remote lasts on battery. A hardware-button press wakes it,
+# then touch controls the lights. TODO on device: confirm the wake button, read the waking
+# press as an input event, map touch zones to lights, and re-sleep after a short idle.
 handle_press() {
   st=$(cat "$STATE" 2>/dev/null)
   case "$st" in
-    menu)  if [ "$1" = A ]; then echo daily > "$STATE"; show_screen daily; dtick=0
-           else echo hue > "$STATE"; show_screen hue; fi ;;
+    menu)  if [ "$1" = A ]; then echo daily > "$STATE"; awake 1; show_screen daily; dtick=0
+           else echo hue > "$STATE"; awake 0; show_screen hue; fi ;;
     daily|hue) if [ "$1" = A ]; then toggle_light
-               else echo menu > "$STATE"; show_screen menu; fi ;;
+               else echo menu > "$STATE"; awake 1; show_screen menu; fi ;;
   esac
 }
 

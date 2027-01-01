@@ -17,11 +17,24 @@
 - Local only: the Kindle talks straight to the Bridge, never the cloud.
 - API: both v1 and CLIP v2 work; bridge now wants HTTPS (self-signed -> curl -k). v2 is header-auth; very old round bridges are v1 only.
 - Input: touchscreen is a "zforce" input device at a non-fixed event number (scan and match by name); the framework must be paused to take over touch. Two physical page-turn buttons are also readable -> simplest first version.
+
+### Power model (Roman, 2026-12-31): wake-on-button, then touch
+- The remote does NOT stay awake. It sleeps (e-ink holds the panel image), so it can run on
+  battery like a normal Kindle rather than needing to be plugged in.
+- Flow: press a hardware button -> Kindle wakes -> touch the screen to control the lights ->
+  it goes back to sleep after a short idle. Touch only has to work while awake.
+- This supersedes the earlier "keep it plugged in" note: with wake-on-button the Hue remote is
+  fine on battery. (Plugging in is still nicer for the Daily Display if we want the auto-light
+  reacting continuously.)
+- Confirm on device tomorrow: (a) which button wakes from suspend (power button is the reliable
+  wake source; check whether a page-turn button also wakes); (b) the same press that wakes also
+  lands as an input event we can read; (c) suspend trigger / idle timeout back to sleep.
+
 - To do tomorrow:
   1. Find Bridge IP, press its button, run `sh hue.sh pair`, paste key into `hue.sh`.
   2. Run `sh hue.sh lights` and send Claude the output to get light UUIDs.
   3. Run `Claude Input Probe.sh`, tap corners + press buttons, send `claude-input.txt` to map inputs.
-  4. Decide MVP: physical-button toggle (simple) vs. touch-zone panel (richer).
+  4. Wire the wake-then-touch flow: Hue mode allows sleep; button wakes; touch zones toggle lights.
 
 ## Appliance launcher (new, built 2026-12-31)
 - `Claude Kindle.sh`: starts into a menu, then Daily Display or Hue Control; restart to exit.
