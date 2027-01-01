@@ -46,9 +46,8 @@ def render(thought, weather, now):
     size = "1.9" if len(text) < 90 else "1.55" if len(text) < 170 else "1"
     right = ""
     if weather:
-        right = ('<div class="big">%(now)d&deg; %(sky)s</div>'
-                 '<div class="small">High %(high)d&deg; &nbsp;Low %(low)d&deg; '
-                 '&nbsp;Rain %(rain)d%%</div>') % weather
+        right = ('<div class="wnow">%(now)d&deg; %(sky)s</div>'
+                 '<div class="wsub">High %(high)d  Low %(low)d  &middot; Rain %(rain)d%%</div>') % weather
     with open(os.path.join(HERE, "template.html"), encoding="utf-8") as f:
         page = f.read()
     for key, value in {
