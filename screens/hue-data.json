@@ -1,0 +1,134 @@
+{
+ "rooms": [
+  {
+   "name": "Living Room",
+   "id": "34b0a35b-a054-47ff-a3dd-0028d7b65e05",
+   "group": "48928218-ada4-45cd-ab91-0f223518b7ea",
+   "lights": [
+    {
+     "id": "c7e5e7f5-6584-465f-b374-288fd34d6d92",
+     "name": "Window Lamp",
+     "on": true,
+     "bri": 100
+    },
+    {
+     "id": "bc305a6e-1f3e-49b7-ac5e-1759c835e91f",
+     "name": "Dining Table Lamp",
+     "on": true,
+     "bri": 100
+    },
+    {
+     "id": "866cb8e0-3cae-4259-a3cb-323f597e7de1",
+     "name": "Sofa Floor Lamp",
+     "on": true,
+     "bri": 100
+    },
+    {
+     "id": "186cc797-47a9-46fb-874a-ea4beb2116fa",
+     "name": "Black Spot 2",
+     "on": true,
+     "bri": 100
+    },
+    {
+     "id": "6e098701-df9a-4cb2-9b32-39e2dbae31d6",
+     "name": "Black Spot 1",
+     "on": true,
+     "bri": 100
+    },
+    {
+     "id": "eecf7292-7fbe-4534-93c3-a5cd2f7f9840",
+     "name": "Black Spot 3",
+     "on": true,
+     "bri": 100
+    },
+    {
+     "id": "22805344-8e7a-48c1-8a17-a3d7a35b9922",
+     "name": "Living Room Stripe",
+     "on": true,
+     "bri": 100
+    }
+   ]
+  },
+  {
+   "name": "Bedroom",
+   "id": "5280b41e-f51a-4dd8-8f76-54afe90d9167",
+   "group": "0fb25c62-af70-47db-91ec-0147b8612bd2",
+   "lights": [
+    {
+     "id": "d45cb13f-6308-446e-8d63-e6e073ceebfd",
+     "name": "Bedroom Table Lamp",
+     "on": false,
+     "bri": 72
+    },
+    {
+     "id": "d3a696d0-5630-434d-974e-13eb927aaf1e",
+     "name": "White Spot 3",
+     "on": false,
+     "bri": 72
+    },
+    {
+     "id": "faccf540-1464-4f64-b999-fa800f0a9601",
+     "name": "White Spot 2",
+     "on": false,
+     "bri": 72
+    },
+    {
+     "id": "0c87fe3c-0c07-4868-acb6-688d56de405f",
+     "name": "White Spot 1",
+     "on": false,
+     "bri": 72
+    },
+    {
+     "id": "95bc35cb-cea8-4497-b40c-98f08a5bb1f3",
+     "name": "Nightstand Lamp",
+     "on": false,
+     "bri": 72
+    }
+   ]
+  },
+  {
+   "name": "Office",
+   "id": "7f42d40c-7912-40f2-9d9e-97b3633ae65f",
+   "group": "b85408fb-c480-4ac4-9f34-f26c95c35228",
+   "lights": [
+    {
+     "id": "5bc7ee66-1e9d-40d9-8f0d-d9ae32d3f51c",
+     "name": "Bulb",
+     "on": false,
+     "bri": 81
+    },
+    {
+     "id": "ba3052df-4521-4c5a-ab90-fe34fb30fe89",
+     "name": "Flood Lamp",
+     "on": false,
+     "bri": 81
+    },
+    {
+     "id": "5d2b563f-33a0-4e9f-adef-030d53459925",
+     "name": "Office Stripe",
+     "on": false,
+     "bri": 100
+    }
+   ]
+  },
+  {
+   "name": "Balcony",
+   "id": "ec727cad-4df9-4e6d-a3fa-38b3981f25e1",
+   "group": "552fa3dd-2fbb-4e55-aedb-26f9c3a23568",
+   "lights": [
+    {
+     "id": "1315bb62-43e3-4220-a377-5aa591b2176b",
+     "name": "String Lights",
+     "on": false,
+     "bri": null
+    }
+   ]
+  },
+  {
+   "name": "Bathroom",
+   "id": "fe1fdfc9-fa10-4b28-ab1a-94468a5c4a0b",
+   "group": null,
+   "lights": []
+  }
+ ]
+}
