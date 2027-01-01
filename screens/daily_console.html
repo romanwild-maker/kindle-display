@@ -1,0 +1,33 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{height:100%;margin:0;background:#fff;color:#000;font-family:'Helvetica Neue',Arial,sans-serif}
+*{box-sizing:border-box}
+.rail{position:absolute;top:44px;left:44px;bottom:44px;width:300px;display:flex;flex-direction:column;justify-content:space-between}
+.seg{height:118px;border:5px solid #000;border-radius:24px;display:flex;align-items:center;padding:0 26px;font-weight:800;letter-spacing:2px;font-size:30px;text-transform:uppercase}
+.seg .n{margin-left:auto;font-size:34px}
+.seg.fill{background:#000;color:#fff}
+.content{position:absolute;top:44px;left:372px;right:44px;bottom:44px}
+.hdr{display:flex;align-items:center;gap:22px}
+.chip{background:#000;color:#fff;font-weight:800;letter-spacing:3px;text-transform:uppercase;font-size:28px;padding:13px 24px;border-radius:18px}
+.wd{font-size:38px;font-weight:800;text-transform:uppercase;letter-spacing:2px}
+.wx{position:absolute;top:0;right:0;border:5px solid #000;border-radius:22px;padding:16px 24px;text-align:right}
+.wx .t{font-size:42px;font-weight:800}
+.wx .s{font-size:22px;letter-spacing:1px;text-transform:uppercase}
+.thought{position:absolute;left:6px;right:6px;top:49%;transform:translateY(-50%);font-size:50px;line-height:1.32;font-weight:600}
+.status{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;border-top:5px solid #000;padding-top:18px;font-weight:700;letter-spacing:2px;text-transform:uppercase;font-size:24px}
+.status .sq{margin-left:auto;display:flex;gap:8px}
+.status .sq i{width:26px;height:26px;background:#000;display:block;border-radius:5px}
+.status .sq i.o{background:#fff;border:3px solid #000}
+</style></head><body>
+<div class="rail">
+ <div class="seg fill">Display</div>
+ <div class="seg">Hue</div>
+ <div class="seg">Lux <span class="n">03</span></div>
+ <div class="seg fill">Batt <span class="n">100</span></div>
+</div>
+<div class="content">
+ <div class="hdr"><span class="chip">Daily</span><span class="wd">Thu 31 Dec</span></div>
+ <div class="wx"><div class="t">54&deg;</div><div class="s">Partly cloudy</div></div>
+ <div class="thought">The year ends tonight, but the light has been coming back since the solstice. It never waited for midnight.</div>
+ <div class="status"><span>Updated 17:45</span><span class="sq"><i></i><i></i><i class="o"></i><i class="o"></i></span></div>
+</div>
+</body></html>
