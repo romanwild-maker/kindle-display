@@ -22,3 +22,9 @@
   2. Run `sh hue.sh lights` and send Claude the output to get light UUIDs.
   3. Run `Claude Input Probe.sh`, tap corners + press buttons, send `claude-input.txt` to map inputs.
   4. Decide MVP: physical-button toggle (simple) vs. touch-zone panel (richer).
+
+## Appliance launcher (new, built 2026-12-31)
+- `Claude Kindle.sh`: starts into a menu, then Daily Display or Hue Control; restart to exit.
+- Menu/Hue screens are rendered images (menu-left.png, hue-left.png), readable in landscape.
+- Open tomorrow: confirm the two page-button codes from the input probe (CODE_MODE / CODE_ACT),
+  then wire Hue Control to real lights. Also test appliance on/off (stop/start framework) on device.
