@@ -50,8 +50,8 @@ draw(){
   i=0; oIFS=$IFS; IFS='|'
   for r in $ROOMS; do
     sx=$((i * TABW))
-    if [ "$r" = "$CUR" ]; then inv="-C WHITE -B BLACK"; else inv=""; fi
-    "$FB" $FONT $inv -q -S 3 -y 0 -Y 120 -X $((sx + 14)) "$r" 2>/dev/null
+    if [ "$r" = "$CUR" ]; then label="> $r"; else label="$r"; fi
+    "$FB" $FONT -q -S 3 -y 0 -Y 120 -X $((sx + 14)) "$label" 2>/dev/null
     echo "tab|$r||$sx|86|$((sx + TABW))|200" >> "$ZONES"
     i=$((i + 1))
   done
@@ -88,7 +88,6 @@ mkfifo "$FIFO"
 lipc-set-prop $P preventScreenSaver 1 2>/dev/null
 sleep 1; [ -n "$ORIG" ] && echo 1 > "$ROT" 2>/dev/null; sleep 1
 load_room; draw
-# --- one-time diagnostics so Claude can see what rendered ---
 cp "$ZONES" /mnt/us/claude-zones.txt 2>/dev/null
 { echo "virtual_size=$(cat /sys/class/graphics/fb0/virtual_size 2>/dev/null)"
   echo "bpp=$(cat /sys/class/graphics/fb0/bits_per_pixel 2>/dev/null)"
