@@ -1,7 +1,7 @@
 #!/bin/sh
 # Name: Claude Hue
-# Hue remote. Room names across the TOP bar. Landscape, no auto-rotate/console.
-# Page buttons: 104=exit, 109=toggle reading light. Tap room=switch, light=toggle.
+# Hue remote. Landscape, no auto-rotate/console. Header: HUE on top, rooms below.
+# Brightness shown as a 10-segment bar. Buttons: 104=exit, 109=toggle reading light.
 exec >/dev/null 2>&1
 FB=/mnt/us/libkh/bin/fbink; EV=/mnt/us/libkh/bin/evgrab; FONT="-F TERMINUS"; P=com.lab126.powerd
 KEY=$(cat /mnt/us/claude-hue-key.txt 2>/dev/null)
@@ -40,13 +40,15 @@ update_cache(){ t="$DIR/c.tmp"; : > "$t"
 load_room(){ : > "$CACHE"
   controls "$CUR" | while IFS=';' read name uuids; do [ -z "$name" ] && continue
     first=${uuids%%,*}; set -- $(get_state "$first"); echo "$name|$1|$2" >> "$CACHE"; done; }
+barstr(){ b=$1; pos=$(( (b + 5) / 10 )); [ "$pos" -lt 1 ] && pos=1; [ "$pos" -gt 10 ] && pos=10
+  o=""; k=1; while [ "$k" -le 10 ]; do if [ "$k" = "$pos" ]; then o="${o}O"; else o="${o}-"; fi; k=$((k+1)); done; printf '%s' "$o"; }
+rowinfo(){ if [ "$1" = on ]; then printf 'ON  %s    ' "$(barstr "$2")"; else printf 'off                 '; fi; }
 toggle_fl(){ cur=$(lipc-get-prop -i $P flIntensity 2>/dev/null); [ -z "$cur" ] && cur=0
   if [ "$cur" -gt 0 ] 2>/dev/null; then SAVED_FL=$cur; lipc-set-prop -i $P flIntensity 0 2>/dev/null; log "flight off (was $cur)"
   else nv=${SAVED_FL:-15}; lipc-set-prop -i $P flIntensity "$nv" 2>/dev/null; log "flight on ($nv)"; fi; }
 ROT=/sys/class/graphics/fb0/rotate; ORIG=$(cat "$ROT" 2>/dev/null); G1=""; G2=""; G3=""; G4=""; WPID=""
 LIGL=com.lab126.winmgr.ligl
 flashclear(){ "$FB" -f -c -q 2>/dev/null; }
-rowinfo(){ if [ "$1" = on ]; then printf 'ON    %s%%       ' "$2"; else printf 'off              '; fi; }
 shot(){ gzip -c /dev/fb0 > "/mnt/us/claude-fb-$1.raw.gz" 2>/dev/null; }
 con_off(){ for c in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$c" 2>/dev/null; done; }
 con_on(){  for c in /sys/class/vtconsole/vtcon*/bind; do echo 1 > "$c" 2>/dev/null; done; }
@@ -55,20 +57,20 @@ accel_off(){ lipc-set-prop -i $LIGL enable_accel 0 2>/dev/null
   "$EV" /dev/input/event8 A > /dev/null 2>&1 & G4=$!; }
 accel_on(){ [ -n "$G3" ] && kill "$G3" 2>/dev/null; [ -n "$G4" ] && kill "$G4" 2>/dev/null
   lipc-set-prop -i $LIGL enable_accel 1 2>/dev/null; }
-cleanup(){ log cleanup; shot exit; accel_on; con_on
+cleanup(){ log cleanup; accel_on; con_on
   [ -n "$WPID" ] && kill "$WPID" 2>/dev/null; [ -n "$G1" ] && kill "$G1" 2>/dev/null; [ -n "$G2" ] && kill "$G2" 2>/dev/null
   lipc-set-prop $P preventScreenSaver 0 2>/dev/null
   [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null; "$FB" -c -q 2>/dev/null; }
 trap cleanup INT TERM EXIT; CUR="Living Room"
 draw(){
   : > "$ZONES"; "$FB" $FONT -c -q 2>/dev/null
-  "$FB" $FONT -q -S 3 -y 0 -Y 44 -x 1 "HUE" 2>/dev/null
+  "$FB" $FONT -q -S 4 -y 0 -Y 26 -x 1 "HUE" 2>/dev/null
   oIFS=$IFS; IFS='|'; set -- $ROOMS; IFS=$oIFS
   i=0
   for r in "$@"; do
     if [ "$r" = "$CUR" ]; then label="[$r]"; else label="$r"; fi
-    "$FB" $FONT -q -S 4 -y 0 -Y 30 -x $((6 + i*13)) "$label" 2>/dev/null
-    echo "tab|$r||$((i*420))|0|$(((i+1)*420))|150" >> "$ZONES"
+    "$FB" $FONT -q -S 4 -y 0 -Y 104 -x $((2 + i*16)) "$label" 2>/dev/null
+    echo "tab|$r||$((i*420))|70|$(((i+1)*420))|185" >> "$ZONES"
     i=$((i + 1))
   done
   "$FB" $FONT -q -S 1 -y 0 -Y 200 -x 1 "------------------------------------------------------------------------------" 2>/dev/null
@@ -77,7 +79,7 @@ draw(){
     [ -z "$name" ] && continue
     set -- $(cstate "$name"); st=$1; br=$2
     "$FB" $FONT -q -S 4 -y 0 -Y $y -x 1 "$name" 2>/dev/null
-    "$FB" $FONT -q -S 4 -y 0 -Y $y -x 26 "$(rowinfo "$st" "$br")" 2>/dev/null
+    "$FB" $FONT -q -S 4 -y 0 -Y $y -x 24 "$(rowinfo "$st" "$br")" 2>/dev/null
     echo "light|$name|$uuids|0|$((y - 20))|9999|$((y + 96))|$y" >> "$ZONES"
     y=$((y + 116))
   done
@@ -94,7 +96,7 @@ hit(){ lx=$1; ly=$2
           if [ "$cur" = on ]; then nv=false; ns=off; else nv=true; ns=on; fi
           for u in $(echo "$uuids" | tr ',' ' '); do set_on "$u" "$nv"; done
           update_cache "$name" "$ns"
-          "$FB" $FONT -q -S 4 -y 0 -Y "$rowy" -x 26 "$(rowinfo "$ns" "$br")" 2>/dev/null
+          "$FB" $FONT -q -S 4 -y 0 -Y "$rowy" -x 24 "$(rowinfo "$ns" "$br")" 2>/dev/null
           log "light $name -> $ns"; return 0;;
       esac
     fi
@@ -113,7 +115,6 @@ sleep 1; [ -n "$ORIG" ] && echo 1 > "$ROT" 2>/dev/null; sleep 1
 flashclear
 load_room; draw
 cp "$ZONES" /mnt/us/claude-zones.txt 2>/dev/null
-shot start
 log "loop start"
 tx=-1; ty=-1; down=0
 while read lbl t c v; do
