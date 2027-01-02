@@ -1,6 +1,6 @@
 #!/bin/sh
 # Name: Claude Hue
-# Hue remote. Tap lamp name=on/off, tap bar=brightness, All Lights ON/OFF = all rooms.
+# Hue remote. Tap lamp name=on/off, tap bar=brightness, All Lights ON/OFF = this room.
 # Buttons 104=exit, 109=reading light. Landscape, no auto-rotate/console.
 exec >/dev/null 2>&1
 FB=/mnt/us/libkh/bin/fbink; EV=/mnt/us/libkh/bin/evgrab; FONT="-F TERMINUS"; P=com.lab126.powerd
@@ -10,8 +10,7 @@ HDR="hue-application-key: $KEY"; LIGHT="https://$IP/clip/v2/resource/light"
 DIR=/tmp/claudehue; FIFO=$DIR/ev; ZONES=$DIR/zones; CACHE=$DIR/cache; LOG=/mnt/us/claude-hue.log
 rm -rf "$DIR"; mkdir -p "$DIR"; : > "$LOG"; log(){ echo "$(date +%H:%M:%S) $*" >> "$LOG"; }; MAINPID=$$
 ROOMS="Living Room|Office|Bedroom"; SAVED_FL=""; BARCOL=27; BARN=20; BARL=810; BARR=1410
-DIV="-----------------------------------------------------------------------------------------------------------------------------------------------------------"
-ALL_UUIDS="c7e5e7f5-6584-465f-b374-288fd34d6d92 bc305a6e-1f3e-49b7-ac5e-1759c835e91f 866cb8e0-3cae-4259-a3cb-323f597e7de1 186cc797-47a9-46fb-874a-ea4beb2116fa 6e098701-df9a-4cb2-9b32-39e2dbae31d6 eecf7292-7fbe-4534-93c3-a5cd2f7f9840 22805344-8e7a-48c1-8a17-a3d7a35b9922 d45cb13f-6308-446e-8d63-e6e073ceebfd d3a696d0-5630-434d-974e-13eb927aaf1e faccf540-1464-4f64-b999-fa800f0a9601 0c87fe3c-0c07-4868-acb6-688d56de405f 95bc35cb-cea8-4497-b40c-98f08a5bb1f3 5bc7ee66-1e9d-40d9-8f0d-d9ae32d3f51c ba3052df-4521-4c5a-ab90-fe34fb30fe89 5d2b563f-33a0-4e9f-adef-030d53459925 1315bb62-43e3-4220-a377-5aa591b2176b"
+DIV="--------------------------------------------------------------------------------"
 controls(){
  case "$1" in
   "Living Room") printf '%s\n' \
@@ -45,6 +44,8 @@ set_cache_all(){ t="$DIR/c.tmp"; : > "$t"
 load_room(){ : > "$CACHE"
   controls "$CUR" | while IFS=';' read name uuids; do [ -z "$name" ] && continue
     first=${uuids%%,*}; set -- $(get_state "$first"); echo "$name|$1|$2" >> "$CACHE"; done; }
+room_lights(){ controls "$CUR" | while IFS=';' read name uuids; do [ -z "$name" ] && continue
+    for u in $(echo "$uuids" | tr ',' ' '); do set_on "$u" "$1" & done; done; }
 barstr(){ b=$1; pos=$(( (b + 2) / 5 )); [ "$pos" -lt 1 ] && pos=1; [ "$pos" -gt "$BARN" ] && pos=$BARN
   o=""; k=1; while [ "$k" -le "$BARN" ]; do if [ "$k" = "$pos" ]; then o="${o}O"; else o="${o}-"; fi; k=$((k+1)); done; printf '%s' "$o"; }
 draw_row(){ ry=$1; st=$2; br=$3
@@ -54,7 +55,6 @@ draw_row(){ ry=$1; st=$2; br=$3
 toggle_fl(){ cur=$(lipc-get-prop -i $P flIntensity 2>/dev/null); [ -z "$cur" ] && cur=0
   if [ "$cur" -gt 0 ] 2>/dev/null; then SAVED_FL=$cur; lipc-set-prop -i $P flIntensity 0 2>/dev/null; log "fl off"
   else nv=${SAVED_FL:-8}; lipc-set-prop -i $P flIntensity "$nv" 2>/dev/null; log "fl on $nv"; fi; }
-all_lights(){ for u in $ALL_UUIDS; do set_on "$u" "$1" & done; }
 ROT=/sys/class/graphics/fb0/rotate; ORIG=$(cat "$ROT" 2>/dev/null); G1=""; G2=""; G3=""; G4=""; WPID=""
 LIGL=com.lab126.winmgr.ligl
 flashclear(){ "$FB" -f -c -q 2>/dev/null; }
@@ -71,9 +71,14 @@ cleanup(){ log cleanup; accel_on; con_on
   [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null; "$FB" -c -q 2>/dev/null; }
 trap cleanup INT TERM EXIT; CUR="Living Room"
 measure_bar(){ unset lastRect_Left lastRect_Width
-  eval "$("$FB" $FONT -E -q -S 4 -y 0 -Y 1100 -x $BARCOL -- "--------------------" 2>/dev/null | grep '^lastRect_')"
+  eval "$("$FB" $FONT -E -q -S 4 -y 0 -Y 1080 -x $BARCOL -- "--------------------" 2>/dev/null | grep '^lastRect_')"
   [ -n "$lastRect_Left" ] && BARL=$lastRect_Left
   [ -n "$lastRect_Width" ] && BARR=$((BARL + lastRect_Width)); log "bar px $BARL..$BARR"; }
+measure_div(){ unset lastRect_Width
+  eval "$("$FB" $FONT -E -q -S 1 -y 0 -Y 1150 -x 1 -- "----------" 2>/dev/null | grep '^lastRect_')"
+  per=$(( ${lastRect_Width:-80} / 10 )); [ "$per" -lt 1 ] && per=1
+  nd=$(( 1665 / per )); d=""; k=0; while [ "$k" -lt "$nd" ]; do d="${d}-"; k=$((k+1)); done
+  [ -n "$d" ] && DIV="$d"; log "div $nd per=$per"; }
 draw(){
   : > "$ZONES"; "$FB" $FONT -c -q 2>/dev/null
   "$FB" $FONT -q -S 4 -y 0 -Y 26 -x 1 -- "HUE" 2>/dev/null
@@ -113,8 +118,8 @@ hit(){ lx=$1; ly=$2
     if [ "$lx" -ge "$l" ] && [ "$lx" -le "$r" ] && [ "$ly" -ge "$t" ] && [ "$ly" -le "$b" ]; then
       case "$kind" in
         tab) [ "$name" = "$CUR" ] && return 0; CUR="$name"; log "tab -> $name"; load_room; draw; return 0;;
-        allon) all_lights true; set_cache_all on; draw; log "ALL on"; return 0;;
-        alloff) all_lights false; set_cache_all off; draw; log "ALL off"; return 0;;
+        allon) room_lights true; set_cache_all on; draw; log "room on"; return 0;;
+        alloff) room_lights false; set_cache_all off; draw; log "room off"; return 0;;
         light)
           set -- $(cstate "$name"); cur=$1; cbr=$2
           if [ "$lx" -ge "$barL" ] && [ "$barR" -gt "$barL" ]; then
@@ -142,7 +147,7 @@ con_off; accel_off
   kill -KILL "$G1" "$G2" "$G3" "$G4" 2>/dev/null ) & WPID=$!
 lipc-set-prop $P preventScreenSaver 1 2>/dev/null
 sleep 1; [ -n "$ORIG" ] && echo 1 > "$ROT" 2>/dev/null; sleep 1
-flashclear; measure_bar
+flashclear; measure_bar; measure_div
 load_room; draw
 cp "$ZONES" /mnt/us/claude-zones.txt 2>/dev/null
 log "loop start"
