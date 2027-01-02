@@ -9,7 +9,7 @@ IP=$(cat /mnt/us/claude-hue-ip.txt 2>/dev/null); [ -z "$IP" ] && IP=10.0.0.177
 HDR="hue-application-key: $KEY"; LIGHT="https://$IP/clip/v2/resource/light"
 DIR=/tmp/claudehue; FIFO=$DIR/ev; ZONES=$DIR/zones; CACHE=$DIR/cache; LOG=/mnt/us/claude-hue.log
 rm -rf "$DIR"; mkdir -p "$DIR"; : > "$LOG"; log(){ echo "$(date +%H:%M:%S) $*" >> "$LOG"; }; MAINPID=$$
-ROOMS="Living Room|Bedroom|Office|Balcony"; SAVED_FL=""
+ROOMS="Living Room|Bedroom|Office"; SAVED_FL=""
 controls(){
  case "$1" in
   "Living Room") printf '%s\n' \
@@ -89,7 +89,7 @@ hit(){ lx=$1; ly=$2
     [ -z "$kind" ] && continue
     if [ "$lx" -ge "$l" ] && [ "$lx" -le "$r" ] && [ "$ly" -ge "$t" ] && [ "$ly" -le "$b" ]; then
       case "$kind" in
-        tab) [ "$name" = "$CUR" ] && return 0; CUR="$name"; log "tab -> $name"; flashclear; load_room; draw; return 0;;
+        tab) [ "$name" = "$CUR" ] && return 0; CUR="$name"; log "tab -> $name"; load_room; draw; return 0;;
         light) set -- $(cstate "$name"); cur=$1; br=$2
           if [ "$cur" = on ]; then nv=false; ns=off; else nv=true; ns=on; fi
           for u in $(echo "$uuids" | tr ',' ' '); do set_on "$u" "$nv"; done
