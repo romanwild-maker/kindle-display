@@ -1,10 +1,8 @@
 #!/bin/sh
 # Name: Claude Hue
-# Author: Claude
-# Live touch remote for Philips Hue. Grabs input (no framework stop), keeps the
-# screen awake, draws the current room in landscape. Tap a light to toggle, tap a
-# room name up top to switch, press a page button to exit. States are cached so
-# it's instant. Wi-Fi must be ON. Restores cleanly on exit.
+# Live Philips Hue remote. Grabs input, keeps screen awake, draws the current
+# room in landscape. Tap a light to toggle, tap a room name to switch, page
+# button to exit. States cached for instant redraw. Wi-Fi must be ON.
 FB=/mnt/us/libkh/bin/fbink; EV=/mnt/us/libkh/bin/evgrab; FONT="-F TERMINUS"; P=com.lab126.powerd
 KEY=$(cat /mnt/us/claude-hue-key.txt 2>/dev/null)
 IP=$(cat /mnt/us/claude-hue-ip.txt 2>/dev/null); [ -z "$IP" ] && IP=10.0.0.177
@@ -52,8 +50,8 @@ draw(){
   rl=$(printf %s "$CUR" | wc -c); "$FB" $FONT -q -S 5 -y 0 -Y 26 -x -$((rl+1)) "$CUR" 2>/dev/null
   col=2; oIFS=$IFS; IFS='|'
   for r in $ROOMS; do
-    if [ "$r" = "$CUR" ]; then h=-h; else h=; fi
-    eval "$("$FB" $FONT -E $h -q -S 3 -y 0 -Y 120 -x $col "$r" 2>/dev/null)"
+    if [ "$r" = "$CUR" ]; then inv="-C WHITE -B BLACK"; else inv=""; fi
+    eval "$("$FB" $FONT -E $inv -q -S 3 -y 0 -Y 120 -x $col "$r" 2>/dev/null | grep '^lastRect_')"
     echo "tab|$r||$((lastRect_Left-10))|$((lastRect_Top-34))|$((lastRect_Left+lastRect_Width+10))|$((lastRect_Top+lastRect_Height+34))" >> "$ZONES"
     n=$(printf %s "$r" | wc -c); col=$((col + n + 3))
   done
@@ -68,7 +66,7 @@ draw(){
     echo "light|$name|$uuids|0|$((y-24))|9999|$((y+94))" >> "$ZONES"
     y=$((y+118))
   done
-  "$FB" $FONT -q -S 2 -y -1 -x 1 "tap a light to toggle    tap a room to switch    page button to exit" 2>/dev/null
+  "$FB" $FONT -q -S 2 -y -1 -x 1 "tap a light to toggle   tap a room to switch   page button to exit" 2>/dev/null
 }
 hit(){ lx=$1; ly=$2
   while IFS='|' read kind name uuids l t r b; do
