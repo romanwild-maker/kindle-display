@@ -1,8 +1,8 @@
 #!/bin/sh
 # Name: Claude Hue
-# Hue remote, LANDSCAPE (rotate=1, confirmed-good orientation) with flashing
-# clear to kill ghosting. Tap light=toggle, room=switch, HUE/page button=exit.
-# Hard auto-exit after 45s so it can never hang the device.
+# Hue remote, landscape, auto-rotate DISABLED (accel grabbed + framework switch)
+# so turning the device can't disrupt it. Flash-clear kills ghosting.
+# Tap light=toggle, room=switch, HUE/page button=exit. Hard auto-exit after 45s.
 FB=/mnt/us/libkh/bin/fbink; EV=/mnt/us/libkh/bin/evgrab; FONT="-F TERMINUS"; P=com.lab126.powerd
 KEY=$(cat /mnt/us/claude-hue-key.txt 2>/dev/null)
 IP=$(cat /mnt/us/claude-hue-ip.txt 2>/dev/null); [ -z "$IP" ] && IP=10.0.0.177
@@ -40,22 +40,27 @@ update_cache(){ t="$DIR/c.tmp"; : > "$t"
 load_room(){ : > "$CACHE"
   controls "$CUR" | while IFS=';' read name uuids; do [ -z "$name" ] && continue
     first=${uuids%%,*}; set -- $(get_state "$first"); echo "$name|$1|$2" >> "$CACHE"; done; }
-ROT=/sys/class/graphics/fb0/rotate; ORIG=$(cat "$ROT" 2>/dev/null); G1=""; G2=""; WPID=""
+ROT=/sys/class/graphics/fb0/rotate; ORIG=$(cat "$ROT" 2>/dev/null); G1=""; G2=""; G3=""; G4=""; WPID=""
+LIGL=com.lab126.winmgr.ligl
 flashclear(){ "$FB" -f -c -q 2>/dev/null; }
 shot(){ gzip -c /dev/fb0 > "/mnt/us/claude-fb-$1.raw.gz" 2>/dev/null; }
-cleanup(){ log cleanup; shot exit; [ -n "$WPID" ] && kill "$WPID" 2>/dev/null
-  [ -n "$G1" ] && kill "$G1" 2>/dev/null; [ -n "$G2" ] && kill "$G2" 2>/dev/null
+accel_off(){ lipc-set-prop -i $LIGL enable_accel 0 2>/dev/null
+  "$EV" /dev/input/event7 A > /dev/null 2>&1 & G3=$!
+  "$EV" /dev/input/event8 A > /dev/null 2>&1 & G4=$!; }
+accel_on(){ [ -n "$G3" ] && kill "$G3" 2>/dev/null; [ -n "$G4" ] && kill "$G4" 2>/dev/null
+  lipc-set-prop -i $LIGL enable_accel 1 2>/dev/null; }
+cleanup(){ log cleanup; shot exit; accel_on
+  [ -n "$WPID" ] && kill "$WPID" 2>/dev/null; [ -n "$G1" ] && kill "$G1" 2>/dev/null; [ -n "$G2" ] && kill "$G2" 2>/dev/null
   lipc-set-prop $P preventScreenSaver 0 2>/dev/null
   [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null; flashclear; }
 trap cleanup INT TERM EXIT; CUR="Living Room"
 draw(){
   : > "$ZONES"; "$FB" $FONT -c -q 2>/dev/null
   "$FB" $FONT -q -S 5 -y 0 -Y 26 -x 1 "HUE" 2>/dev/null
-  "$FB" $FONT -q -S 3 -y 0 -Y 40 -x 12 "$CUR" 2>/dev/null
   echo "exit|HUE||0|0|240|96" >> "$ZONES"
   i=0; oIFS=$IFS; IFS='|'
   for r in $ROOMS; do
-    if [ "$r" = "$CUR" ]; then label="> $r"; else label="$r"; fi
+    if [ "$r" = "$CUR" ]; then label="[$r]"; else label="$r"; fi
     "$FB" $FONT -q -S 3 -y 0 -Y 130 -x $((2 + i*17)) "$label" 2>/dev/null
     echo "tab|$r||$((i*420))|96|$(((i+1)*420))|210" >> "$ZONES"
     i=$((i + 1))
@@ -71,7 +76,7 @@ draw(){
     echo "light|$name|$uuids|0|$((y - 24))|9999|$((y + 94))" >> "$ZONES"
     y=$((y + 118))
   done
-  "$FB" $FONT -q -S 2 -y -1 -x 1 "tap light=toggle  tap room=switch  tap HUE or page button=exit" 2>/dev/null
+  "$FB" $FONT -q -S 2 -y -1 -x 1 "tap light=toggle   tap room above=switch   tap HUE or page button=exit" 2>/dev/null
   log "draw done room=$CUR"
 }
 hit(){ lx=$1; ly=$2
@@ -88,15 +93,17 @@ hit(){ lx=$1; ly=$2
     fi
   done < "$ZONES"; log "no hit $lx,$ly"; return 0; }
 mkfifo "$FIFO"
+accel_off
 "$EV" /dev/input/event9 T > "$FIFO" 2>/dev/null & G1=$!
 "$EV" /dev/input/event4 B > "$FIFO" 2>/dev/null & G2=$!
 ( sleep 45
-  lipc-set-prop $P preventScreenSaver 0 2>/dev/null
+  accel_on; lipc-set-prop $P preventScreenSaver 0 2>/dev/null
   gzip -c /dev/fb0 > /mnt/us/claude-fb-exit.raw.gz 2>/dev/null
   [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null; "$FB" -f -c -q 2>/dev/null
   kill -TERM "$MAINPID" 2>/dev/null; sleep 2; kill -KILL "$MAINPID" 2>/dev/null
-  kill -KILL "$G1" "$G2" 2>/dev/null ) & WPID=$!
+  kill -KILL "$G1" "$G2" "$G3" "$G4" 2>/dev/null ) & WPID=$!
 lipc-set-prop $P preventScreenSaver 1 2>/dev/null
+flashclear
 sleep 1; [ -n "$ORIG" ] && echo 1 > "$ROT" 2>/dev/null; sleep 1
 flashclear
 load_room; draw
@@ -106,11 +113,11 @@ log "loop start"
 tx=-1; ty=-1; down=0
 while read lbl t c v; do
   if [ "$lbl" = B ]; then log "BTN t=$t c=$c v=$v"; [ "$t" = 1 ] && [ "$v" = 1 ] && break; continue; fi
-  if [ "$t" = 1 ] && [ "$c" = 330 ]; then
+  if [ "$lbl" = T ] && [ "$t" = 1 ] && [ "$c" = 330 ]; then
     if [ "$v" = 1 ]; then down=1; tx=-1; ty=-1
     else if [ "$down" = 1 ] && [ "$tx" -ge 0 ] && [ "$ty" -ge 0 ]; then lx=$ty; ly=$((1258 - tx)); log "tap $tx,$ty -> $lx,$ly"; hit "$lx" "$ly"; [ "$?" = 42 ] && break; fi; down=0; fi
-  elif [ "$t" = 3 ] && [ "$c" = 53 ]; then tx=$v
-  elif [ "$t" = 3 ] && [ "$c" = 54 ]; then ty=$v
+  elif [ "$lbl" = T ] && [ "$t" = 3 ] && [ "$c" = 53 ]; then tx=$v
+  elif [ "$lbl" = T ] && [ "$t" = 3 ] && [ "$c" = 54 ]; then ty=$v
   fi
 done < "$FIFO"
 log "loop ended"
