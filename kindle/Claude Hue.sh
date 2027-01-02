@@ -143,11 +143,7 @@ mkfifo "$FIFO"
 con_off; accel_off
 "$EV" /dev/input/event9 T > "$FIFO" 2>/dev/null & G1=$!
 "$EV" /dev/input/event4 B > "$FIFO" 2>/dev/null & G2=$!
-( sleep 300
-  accel_on; con_on; lipc-set-prop $P preventScreenSaver 0 2>/dev/null
-  [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null; "$FB" -c -q 2>/dev/null
-  kill -TERM "$MAINPID" 2>/dev/null; sleep 2; kill -KILL "$MAINPID" 2>/dev/null
-  kill -KILL "$G1" "$G2" "$G3" "$G4" 2>/dev/null ) & WPID=$!
+# (no auto-exit timer: runs until exit button / crash / battery — for battery testing)
 lipc-set-prop $P preventScreenSaver 1 2>/dev/null
 sleep 1; [ -n "$ORIG" ] && echo 1 > "$ROT" 2>/dev/null; sleep 1
 flashclear; measure_bar; measure_div
