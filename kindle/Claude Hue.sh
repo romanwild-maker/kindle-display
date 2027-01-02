@@ -1,5 +1,5 @@
 #!/bin/sh
-# Name: Claude Hue
+# Name: Kindle Claude Hue
 # Hue remote. Tap lamp name=on/off, tap bar=brightness, All Lights ON/OFF = this room.
 # Buttons 104=exit, 109=reading light. Landscape, no auto-rotate/console.
 exec >/dev/null 2>&1
