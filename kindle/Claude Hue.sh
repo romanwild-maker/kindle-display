@@ -45,11 +45,11 @@ barstr(){ b=$1; pos=$(( (b + 2) / 5 )); [ "$pos" -lt 1 ] && pos=1; [ "$pos" -gt 
   o=""; k=1; while [ "$k" -le "$BARN" ]; do if [ "$k" = "$pos" ]; then o="${o}O"; else o="${o}-"; fi; k=$((k+1)); done; printf '%s' "$o"; }
 draw_row(){ ry=$1; st=$2; br=$3
   if [ "$st" = on ]; then s="ON "; else s="off"; fi
-  "$FB" $FONT -q -S 4 -y 0 -Y "$ry" -x 22 "$s" 2>/dev/null
-  "$FB" $FONT -q -S 4 -y 0 -Y "$ry" -x $BARCOL "$(barstr "$br")" 2>/dev/null; }
+  "$FB" $FONT -q -S 4 -y 0 -Y "$ry" -x 22 -- "$s" 2>/dev/null
+  "$FB" $FONT -q -S 4 -y 0 -Y "$ry" -x $BARCOL -- "$(barstr "$br")" 2>/dev/null; }
 toggle_fl(){ cur=$(lipc-get-prop -i $P flIntensity 2>/dev/null); [ -z "$cur" ] && cur=0
   if [ "$cur" -gt 0 ] 2>/dev/null; then SAVED_FL=$cur; lipc-set-prop -i $P flIntensity 0 2>/dev/null; log "fl off"
-  else nv=${SAVED_FL:-15}; lipc-set-prop -i $P flIntensity "$nv" 2>/dev/null; log "fl on $nv"; fi; }
+  else nv=${SAVED_FL:-8}; lipc-set-prop -i $P flIntensity "$nv" 2>/dev/null; log "fl on $nv"; fi; }
 ROT=/sys/class/graphics/fb0/rotate; ORIG=$(cat "$ROT" 2>/dev/null); G1=""; G2=""; G3=""; G4=""; WPID=""
 LIGL=com.lab126.winmgr.ligl
 flashclear(){ "$FB" -f -c -q 2>/dev/null; }
@@ -66,31 +66,31 @@ cleanup(){ log cleanup; accel_on; con_on
   [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null; "$FB" -c -q 2>/dev/null; }
 trap cleanup INT TERM EXIT; CUR="Living Room"
 measure_bar(){ unset lastRect_Left lastRect_Width
-  eval "$("$FB" $FONT -E -q -S 4 -y 0 -Y 1100 -x $BARCOL "--------------------" 2>/dev/null | grep '^lastRect_')"
+  eval "$("$FB" $FONT -E -q -S 4 -y 0 -Y 1100 -x $BARCOL -- "--------------------" 2>/dev/null | grep '^lastRect_')"
   [ -n "$lastRect_Left" ] && BARL=$lastRect_Left
   [ -n "$lastRect_Width" ] && BARR=$((BARL + lastRect_Width)); log "bar px $BARL..$BARR"; }
 draw(){
   : > "$ZONES"; "$FB" $FONT -c -q 2>/dev/null
-  "$FB" $FONT -q -S 4 -y 0 -Y 26 -x 1 "HUE" 2>/dev/null
+  "$FB" $FONT -q -S 4 -y 0 -Y 26 -x 1 -- "HUE" 2>/dev/null
   oIFS=$IFS; IFS='|'; set -- $ROOMS; IFS=$oIFS
   i=0
   for r in "$@"; do
     if [ "$r" = "$CUR" ]; then label="[$r]"; else label="$r"; fi
-    "$FB" $FONT -q -S 4 -y 0 -Y 104 -x $((2 + i*16)) "$label" 2>/dev/null
+    "$FB" $FONT -q -S 4 -y 0 -Y 104 -x $((2 + i*16)) -- "$label" 2>/dev/null
     echo "tab|$r||70|$((i*420))|$(((i+1)*420))|185|0|0" >> "$ZONES"
     i=$((i + 1))
   done
-  "$FB" $FONT -q -S 1 -y 0 -Y 200 -x 1 "------------------------------------------------------------------------------" 2>/dev/null
+  "$FB" $FONT -q -S 1 -y 0 -Y 200 -x 1 -- "------------------------------------------------------------------------------" 2>/dev/null
   y=250
   controls "$CUR" | while IFS=';' read name uuids; do
     [ -z "$name" ] && continue
     set -- $(cstate "$name"); st=$1; br=$2
-    "$FB" $FONT -q -S 4 -y 0 -Y $y -x 1 "$name" 2>/dev/null
+    "$FB" $FONT -q -S 4 -y 0 -Y $y -x 1 -- "$name" 2>/dev/null
     draw_row "$y" "$st" "$br"
     echo "light|$name|$uuids|$((y - 20))|0|9999|$((y + 96))|$y|$BARL|$BARR" >> "$ZONES"
     y=$((y + 116))
   done
-  "$FB" $FONT -q -S 2 -y -1 -x 1 "tap name=on/off   tap bar=brightness   tap room=switch   buttons: exit/light" 2>/dev/null
+  "$FB" $FONT -q -S 2 -y -1 -x 1 -- "tap name=on/off   tap bar=brightness   tap room=switch   buttons: exit/light" 2>/dev/null
   log "draw done room=$CUR"
 }
 hit(){ lx=$1; ly=$2
