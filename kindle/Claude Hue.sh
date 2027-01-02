@@ -1,12 +1,13 @@
 #!/bin/sh
 # Name: Claude Hue
 # Author: Claude
-# Live touch remote for Philips Hue. Grabs the touchscreen+buttons (no framework
-# stop -> no reboot), draws the current room in landscape. Tap a light to toggle
-# it, tap a room name at the top to switch rooms, press a page button to exit.
+# Live touch remote for Philips Hue. Grabs touchscreen+buttons (no framework stop),
+# draws the current room in landscape with a clean font. Tap a light to toggle,
+# tap a room name up top to switch rooms, press a page button to exit.
 # Wi-Fi must be ON. Restores cleanly on exit.
 FB=/mnt/us/libkh/bin/fbink
 EV=/mnt/us/libkh/bin/evgrab
+FONT="-F TERMINUS"
 KEY=$(cat /mnt/us/claude-hue-key.txt 2>/dev/null)
 IP=$(cat /mnt/us/claude-hue-ip.txt 2>/dev/null); [ -z "$IP" ] && IP=10.0.0.177
 HDR="hue-application-key: $KEY"
@@ -38,45 +39,48 @@ controls(){
  esac
 }
 
-get_on(){ curl -sk -m 5 -H "$HDR" "$LIGHT/$1" 2>/dev/null | grep -q '"on":true' && echo on || echo off; }
+get_state(){  # first-uuid -> "on bri" | "off 0"
+  j=$(curl -sk -m 5 -H "$HDR" "$LIGHT/$1" 2>/dev/null)
+  if echo "$j" | grep -q '"on":true'; then o=on; else o=off; fi
+  b=$(echo "$j" | sed -n 's/.*"brightness":\([0-9]*\).*/\1/p' | head -1); [ -z "$b" ] && b=0
+  echo "$o $b"
+}
 set_on(){ curl -sk -m 5 -X PUT -H "$HDR" -H 'Content-Type: application/json' "$LIGHT/$1" --data "{\"on\":{\"on\":$2}}" >/dev/null 2>&1; }
 
 ROT=/sys/class/graphics/fb0/rotate; ORIG=$(cat "$ROT" 2>/dev/null)
 G1=""; G2=""; WPID=""
-cleanup(){
-  [ -n "$WPID" ] && kill "$WPID" 2>/dev/null
-  [ -n "$G1" ] && kill "$G1" 2>/dev/null
-  [ -n "$G2" ] && kill "$G2" 2>/dev/null
-  [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null
-}
+cleanup(){ [ -n "$WPID" ] && kill "$WPID" 2>/dev/null; [ -n "$G1" ] && kill "$G1" 2>/dev/null; [ -n "$G2" ] && kill "$G2" 2>/dev/null; [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null; }
 trap cleanup INT TERM EXIT
-
 CUR="Living Room"
 
 draw(){
   : > "$ZONES"
-  "$FB" -c -q 2>/dev/null
-  "$FB" -q -S 4 -y 0 -x 1 "HUE" 2>/dev/null
-  "$FB" -q -S 4 -y 0 -x -16 "$CUR" 2>/dev/null
-  col=1; oIFS=$IFS; IFS='|'
+  "$FB" $FONT -c -q 2>/dev/null
+  # header
+  "$FB" $FONT -q -S 5 -y 0 -Y 26 -x 1 "HUE" 2>/dev/null
+  rl=$(printf %s "$CUR" | wc -c)
+  "$FB" $FONT -q -S 5 -y 0 -Y 26 -x -$((rl+1)) "$CUR" 2>/dev/null
+  # tab row at pixel Y 120
+  col=2; oIFS=$IFS; IFS='|'
   for r in $ROOMS; do
-    if [ "$r" = "$CUR" ]; then hopt=-h; else hopt=; fi
-    eval "$("$FB" -E $hopt -q -S 2 -y 2 -x $col "$r" 2>/dev/null)"
+    if [ "$r" = "$CUR" ]; then h=-h; else h=; fi
+    eval "$("$FB" $FONT -E $h -q -S 3 -y 0 -Y 120 -x $col "$r" 2>/dev/null)"
     echo "tab|$r||$lastRect_Left|$lastRect_Top|$((lastRect_Left+lastRect_Width))|$((lastRect_Top+lastRect_Height))" >> "$ZONES"
-    n=$(printf %s "$r" | wc -c); col=$((col + n + 2))
+    n=$(printf %s "$r" | wc -c); col=$((col + n + 3))
   done
   IFS=$oIFS
-  row=5
+  # light rows, big and spaced
+  y=250
   controls "$CUR" | while IFS=';' read name uuids; do
     [ -z "$name" ] && continue
-    first=${uuids%%,*}
-    if [ "$(get_on "$first")" = on ]; then mark="ON "; else mark="off"; fi
-    text=$(printf '%-22s %s' "$name" "$mark")
-    eval "$("$FB" -E -q -S 3 -y $row -x 1 "$text" 2>/dev/null)"
-    echo "light|$name|$uuids|0|$lastRect_Top|9999|$((lastRect_Top+lastRect_Height))" >> "$ZONES"
-    row=$((row+3))
+    first=${uuids%%,*}; set -- $(get_state "$first"); st=$1; br=$2
+    if [ "$st" = on ]; then info="ON    ${br}%"; else info="off"; fi
+    eval "$("$FB" $FONT -E -q -S 4 -y 0 -Y $y -x 1 "$name" 2>/dev/null)"
+    "$FB" $FONT -q -S 4 -y 0 -Y $y -x 26 "$info" 2>/dev/null
+    echo "light|$name|$uuids|0|$((lastRect_Top-16))|9999|$((lastRect_Top+lastRect_Height+16))" >> "$ZONES"
+    y=$((y+118))
   done
-  "$FB" -q -S 1 -y -1 -x 1 "tap light = on/off    tap room = switch    page button = exit" 2>/dev/null
+  "$FB" $FONT -q -S 2 -y -1 -x 1 "tap a light to toggle    tap a room to switch    page button to exit" 2>/dev/null
 }
 
 hit(){
@@ -84,23 +88,22 @@ hit(){
   while IFS='|' read kind name uuids l t r b; do
     [ -z "$kind" ] && continue
     if [ "$lx" -ge "$l" ] && [ "$lx" -le "$r" ] && [ "$ly" -ge "$t" ] && [ "$ly" -le "$b" ]; then
-      if [ "$kind" = tab ]; then
-        CUR="$name"; log "hit tab $name"; draw; return
+      if [ "$kind" = tab ]; then CUR="$name"; log "tab $name"; draw; return
       else
-        first=${uuids%%,*}
-        if [ "$(get_on "$first")" = on ]; then nv=false; else nv=true; fi
+        first=${uuids%%,*}; set -- $(get_state "$first")
+        if [ "$1" = on ]; then nv=false; else nv=true; fi
         for u in $(echo "$uuids" | tr ',' ' '); do set_on "$u" "$nv"; done
-        log "hit light $name -> $nv"; draw; return
+        log "light $name -> $nv"; draw; return
       fi
     fi
   done < "$ZONES"
-  log "no hit at $lx,$ly"
+  log "no hit $lx,$ly"
 }
 
 mkfifo "$FIFO"
 "$EV" /dev/input/event9 T > "$FIFO" 2>/dev/null & G1=$!
 "$EV" /dev/input/event4 B > "$FIFO" 2>/dev/null & G2=$!
-( sleep 240; kill -TERM "$MAINPID" 2>/dev/null ) & WPID=$!
+( sleep 300; kill -TERM "$MAINPID" 2>/dev/null ) & WPID=$!
 sleep 1
 [ -n "$ORIG" ] && echo 1 > "$ROT" 2>/dev/null
 sleep 1
@@ -108,17 +111,12 @@ draw
 
 tx=-1; ty=-1; down=0
 while read lbl t c v; do
-  if [ "$lbl" = B ]; then
-    [ "$t" = 1 ] && [ "$v" = 1 ] && break
-    continue
-  fi
+  if [ "$lbl" = B ]; then [ "$t" = 1 ] && [ "$v" = 1 ] && break; continue; fi
   if [ "$t" = 1 ] && [ "$c" = 330 ]; then
     if [ "$v" = 1 ]; then down=1; tx=-1; ty=-1
     else
       if [ "$down" = 1 ] && [ "$tx" -ge 0 ] && [ "$ty" -ge 0 ]; then
-        lx=$ty; ly=$((1263 - tx))
-        log "tap tx=$tx ty=$ty -> lx=$lx ly=$ly"
-        hit "$lx" "$ly"
+        lx=$ty; ly=$((1263 - tx)); log "tap tx=$tx ty=$ty -> $lx,$ly"; hit "$lx" "$ly"
       fi
       down=0
     fi
