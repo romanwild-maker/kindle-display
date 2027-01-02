@@ -51,6 +51,63 @@ ly = 1258 - tx     # landscape Y  (0..1264) = 1258 - raw touch X (code53)
 
 ---
 
+## Jailbreak & device setup
+
+How this Kindle got into a state where it can run our scripts, start to finish. The
+authoritative, always-current reference is the **Kindle Modding wiki**:
+<https://kindlemodding.org> — check it before following anything below, because tools
+and firmware compatibility move.
+
+### 1. Find the firmware version
+`Settings → Menu → Device Info` shows **Firmware Version**. Ours is **5.14.3.0.1**.
+The firmware version is what decides which jailbreak you can use.
+
+### 2. Pick the jailbreak by firmware
+- **WinterBreak** (by HackerDude, released Jan 1 2025) — works on Kindle 5 and up,
+  firmware **≤ 5.18.0.1.0.1**. This is what we used (5.14.3.0.1 is comfortably in range).
+- Firmware **5.18.1+** → use **AdBreak** instead.
+- Blacklisted/unregistered or very old devices → **Legacy** jailbreaks (firmware
+  below 5.16.2.1.1). `WinterBreak2` is a browser-based variant for firmware < 5.16.4.
+
+### 3. Run WinterBreak
+Needs a **registered** Kindle with a saved Wi-Fi network, plus a PC. Summary (follow
+the wiki for exact current steps):
+1. Turn on **Airplane Mode**, then **reboot**.
+2. Plug into the PC and extract `WinterBreak.tar.gz` to the **root** of the Kindle's storage.
+3. Open the **Kindle Store** — the exploit fires and installs the jailbreak.
+4. Install the **Hotfix**, then **KUAL** (Kindle Unified Application Launcher) and
+   **MRPI** (runs `mrpackages` to install KUAL extensions).
+
+### 4. Stop it from auto-updating (important — an OTA update can wipe the jailbreak)
+WinterBreak already blocks OTA for you, but we belt-and-suspendered it:
+- **Rename OTA Binaries** — install the `renameotabin` KUAL extension, then KUAL →
+  *Rename OTA Binaries* (the ≥ 5.11.x method). Neuters the updater.
+- **Delete stray update files** — remove anything named `update.bin.tmp.partial`
+  or ending in `.bin` from the Kindle root whenever it reappears.
+- **Fill the storage** (the "make the memory full" trick) — a firmware update needs a
+  few hundred MB free to download and unpack, so load the Kindle with files until only
+  ~**20–90 MB** is free and it physically can't stage an update. Handy because we want
+  Wi-Fi on (for Hue), so simply keeping Wi-Fi off isn't an option.
+
+Refs: kindlemodding.org *"Disabling OTA Updates"* and *"Preventing Automatic Updates by
+Filling Kindle Storage"*.
+
+### 5. Tools we rely on (and where they came from)
+- **KUAL** — the launcher that turns any `documents/` script with a `# Name:` line into
+  a tappable menu entry. (MobileRead / kindlemodding.)
+- **FBInk** by NiLuJe — the framebuffer text/graphics tool. Source:
+  <https://github.com/NiLuJe/FBInk>. On the device at `/mnt/us/libkh/bin/fbink`.
+- **evgrab** — *our own* input-grabber (`bin/evgrab` here), cross-compiled for the
+  Kindle's ARM core (see the zig command at the top of this README).
+- **KOReader** (optional companion that bundles fbink + a fuller Linux userland):
+  <https://github.com/koreader/koreader>.
+
+> Safety: this is all for **your own device**. A wrong firmware/jailbreak combo can
+> soft-brick a Kindle, so match the version on kindlemodding.org first, and keep a
+> firmware backup if you can.
+
+---
+
 ## Claude Hue — the remote
 
 A single KUAL script, **`kindle/Claude Hue.sh`**. What it does:
