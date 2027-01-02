@@ -1,6 +1,8 @@
 #!/bin/sh
 # Name: Claude Hue
-# Live Philips Hue remote. CANNOT hang the device: hard auto-exit after 45s.
+# Live Philips Hue remote, PORTRAIT (no framebuffer rotation -> clean exit).
+# Tap a light to toggle, tap a room to switch, tap HUE or a page button to exit.
+# Hard auto-exit after 45s so it can never hang the device.
 FB=/mnt/us/libkh/bin/fbink; EV=/mnt/us/libkh/bin/evgrab; FONT="-F TERMINUS"; P=com.lab126.powerd
 KEY=$(cat /mnt/us/claude-hue-key.txt 2>/dev/null)
 IP=$(cat /mnt/us/claude-hue-ip.txt 2>/dev/null); [ -z "$IP" ] && IP=10.0.0.177
@@ -38,41 +40,42 @@ update_cache(){ t="$DIR/c.tmp"; : > "$t"
 load_room(){ : > "$CACHE"
   controls "$CUR" | while IFS=';' read name uuids; do [ -z "$name" ] && continue
     first=${uuids%%,*}; set -- $(get_state "$first"); echo "$name|$1|$2" >> "$CACHE"; done; }
-ROT=/sys/class/graphics/fb0/rotate; ORIG=$(cat "$ROT" 2>/dev/null); G1=""; G2=""; WPID=""
+G1=""; G2=""; WPID=""
 shot(){ gzip -c /dev/fb0 > "/mnt/us/claude-fb-$1.raw.gz" 2>/dev/null; }
-cleanup(){ log "cleanup"; shot exit; [ -n "$WPID" ] && kill "$WPID" 2>/dev/null
+cleanup(){ log cleanup; shot exit; [ -n "$WPID" ] && kill "$WPID" 2>/dev/null
   [ -n "$G1" ] && kill "$G1" 2>/dev/null; [ -n "$G2" ] && kill "$G2" 2>/dev/null
-  lipc-set-prop $P preventScreenSaver 0 2>/dev/null; [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null; }
+  lipc-set-prop $P preventScreenSaver 0 2>/dev/null; "$FB" -q -c 2>/dev/null; }
 trap cleanup INT TERM EXIT; CUR="Living Room"
 draw(){
   : > "$ZONES"; "$FB" $FONT -c -q 2>/dev/null
-  "$FB" $FONT -q -S 5 -y 0 -Y 26 -x 1 "HUE" 2>/dev/null
-  echo "exit|HUE||0|0|240|96" >> "$ZONES"
+  "$FB" $FONT -q -S 5 -Y 40 -x 1 "HUE" 2>/dev/null
+  "$FB" $FONT -q -S 3 -Y 60 -x 14 "$CUR" 2>/dev/null
+  echo "exit|HUE||0|0|320|120" >> "$ZONES"
   i=0; oIFS=$IFS; IFS='|'
   for r in $ROOMS; do
     if [ "$r" = "$CUR" ]; then label="> $r"; else label="$r"; fi
-    "$FB" $FONT -q -S 3 -y 0 -Y 120 -x $((2 + i*17)) "$label" 2>/dev/null
-    echo "tab|$r||$((i*420))|86|$(((i+1)*420))|200" >> "$ZONES"
+    "$FB" $FONT -q -S 3 -Y 180 -x $((1 + i*13)) "$label" 2>/dev/null
+    echo "tab|$r||$((i*316))|130|$(((i+1)*316))|250" >> "$ZONES"
     i=$((i + 1))
   done
   IFS=$oIFS
-  y=250
+  y=340
   controls "$CUR" | while IFS=';' read name uuids; do
     [ -z "$name" ] && continue
     set -- $(cstate "$name"); st=$1; br=$2
-    if [ "$st" = on ]; then info="ON    ${br}%"; else info="off"; fi
-    "$FB" $FONT -q -S 4 -y 0 -Y $y -x 1 "$name" 2>/dev/null
-    "$FB" $FONT -q -S 4 -y 0 -Y $y -x 26 "$info" 2>/dev/null
-    echo "light|$name|$uuids|0|$((y - 24))|9999|$((y + 94))" >> "$ZONES"
-    y=$((y + 118))
+    if [ "$st" = on ]; then info="ON  ${br}%"; else info="off"; fi
+    "$FB" $FONT -q -S 4 -Y $y -x 1 "$name" 2>/dev/null
+    "$FB" $FONT -q -S 4 -Y $y -x 21 "$info" 2>/dev/null
+    echo "light|$name|$uuids|0|$((y - 50))|9999|$((y + 100))" >> "$ZONES"
+    y=$((y + 150))
   done
   "$FB" $FONT -q -S 2 -y -1 -x 1 "tap light=toggle  tap room=switch  tap HUE or page button=exit" 2>/dev/null
   log "draw done room=$CUR"
 }
-hit(){ lx=$1; ly=$2
+hit(){ px=$1; py=$2
   while IFS='|' read kind name uuids l t r b; do
     [ -z "$kind" ] && continue
-    if [ "$lx" -ge "$l" ] && [ "$lx" -le "$r" ] && [ "$ly" -ge "$t" ] && [ "$ly" -le "$b" ]; then
+    if [ "$px" -ge "$l" ] && [ "$px" -le "$r" ] && [ "$py" -ge "$t" ] && [ "$py" -le "$b" ]; then
       case "$kind" in
         exit) log "exit via HUE touch"; return 42;;
         tab) CUR="$name"; log "tab -> $name"; load_room; draw; return 0;;
@@ -81,24 +84,19 @@ hit(){ lx=$1; ly=$2
           update_cache "$name" "$ns"; log "light $name -> $ns"; draw; return 0;;
       esac
     fi
-  done < "$ZONES"; log "no hit $lx,$ly"; return 0; }
+  done < "$ZONES"; log "no hit $px,$py"; return 0; }
 mkfifo "$FIFO"
 "$EV" /dev/input/event9 T > "$FIFO" 2>/dev/null & G1=$!
 "$EV" /dev/input/event4 B > "$FIFO" 2>/dev/null & G2=$!
-# hard safety: restore + screenshot + guaranteed kill after 45s, even if everything hangs
 ( sleep 45
   lipc-set-prop $P preventScreenSaver 0 2>/dev/null
   gzip -c /dev/fb0 > /mnt/us/claude-fb-exit.raw.gz 2>/dev/null
-  [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null
+  "$FB" -q -c 2>/dev/null
   kill -TERM "$MAINPID" 2>/dev/null; sleep 2; kill -KILL "$MAINPID" 2>/dev/null
   kill -KILL "$G1" "$G2" 2>/dev/null ) & WPID=$!
 lipc-set-prop $P preventScreenSaver 1 2>/dev/null
-sleep 1; [ -n "$ORIG" ] && echo 1 > "$ROT" 2>/dev/null; sleep 1
 load_room; draw
 cp "$ZONES" /mnt/us/claude-zones.txt 2>/dev/null
-{ echo "virtual_size=$(cat /sys/class/graphics/fb0/virtual_size 2>/dev/null)"
-  echo "bpp=$(cat /sys/class/graphics/fb0/bits_per_pixel 2>/dev/null)"
-  echo "stride=$(cat /sys/class/graphics/fb0/stride 2>/dev/null)"; } > /mnt/us/claude-fbinfo.txt 2>&1
 shot start
 log "loop start"
 tx=-1; ty=-1; down=0
@@ -106,9 +104,9 @@ while read lbl t c v; do
   if [ "$lbl" = B ]; then log "BTN t=$t c=$c v=$v"; [ "$t" = 1 ] && [ "$v" = 1 ] && break; continue; fi
   if [ "$t" = 1 ] && [ "$c" = 330 ]; then
     if [ "$v" = 1 ]; then down=1; tx=-1; ty=-1
-    else if [ "$down" = 1 ] && [ "$tx" -ge 0 ] && [ "$ty" -ge 0 ]; then lx=$ty; ly=$((1258 - tx)); log "tap $tx,$ty -> $lx,$ly"; hit "$lx" "$ly"; [ "$?" = 42 ] && break; fi; down=0; fi
+    else if [ "$down" = 1 ] && [ "$tx" -ge 0 ] && [ "$ty" -ge 0 ]; then px=$((1258 - tx)); py=$ty; log "tap $tx,$ty -> $px,$py"; hit "$px" "$py"; [ "$?" = 42 ] && break; fi; down=0; fi
   elif [ "$t" = 3 ] && [ "$c" = 53 ]; then tx=$v
   elif [ "$t" = 3 ] && [ "$c" = 54 ]; then ty=$v
   fi
 done < "$FIFO"
-log "loop ended normally"
+log "loop ended"
