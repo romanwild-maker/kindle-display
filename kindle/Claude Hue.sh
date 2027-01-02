@@ -1,7 +1,7 @@
 #!/bin/sh
 # Name: Claude Hue
-# Hue remote. Landscape, no auto-rotate/console. Header: HUE on top, rooms below.
-# Brightness shown as a 10-segment bar. Buttons: 104=exit, 109=toggle reading light.
+# Hue remote. Tap lamp name=on/off, tap brightness bar=set level. Buttons 104=exit,
+# 109=reading light. Landscape, no auto-rotate/console.
 exec >/dev/null 2>&1
 FB=/mnt/us/libkh/bin/fbink; EV=/mnt/us/libkh/bin/evgrab; FONT="-F TERMINUS"; P=com.lab126.powerd
 KEY=$(cat /mnt/us/claude-hue-key.txt 2>/dev/null)
@@ -9,7 +9,7 @@ IP=$(cat /mnt/us/claude-hue-ip.txt 2>/dev/null); [ -z "$IP" ] && IP=10.0.0.177
 HDR="hue-application-key: $KEY"; LIGHT="https://$IP/clip/v2/resource/light"
 DIR=/tmp/claudehue; FIFO=$DIR/ev; ZONES=$DIR/zones; CACHE=$DIR/cache; LOG=/mnt/us/claude-hue.log
 rm -rf "$DIR"; mkdir -p "$DIR"; : > "$LOG"; log(){ echo "$(date +%H:%M:%S) $*" >> "$LOG"; }; MAINPID=$$
-ROOMS="Living Room|Bedroom|Office"; SAVED_FL=""
+ROOMS="Living Room|Bedroom|Office"; SAVED_FL=""; BARCOL=27; BARN=20; BARL=810; BARR=1410
 controls(){
  case "$1" in
   "Living Room") printf '%s\n' \
@@ -32,24 +32,27 @@ controls(){
 }
 get_state(){ j=$(curl -sk -m 4 -H "$HDR" "$LIGHT/$1" 2>/dev/null)
   if echo "$j" | grep -q '"on":true'; then o=on; else o=off; fi
-  b=$(echo "$j" | sed -n 's/.*"brightness":\([0-9]*\).*/\1/p' | head -1); [ -z "$b" ] && b=0; echo "$o $b"; }
+  b=$(echo "$j" | grep -o '"brightness":[0-9]*' | head -1 | grep -o '[0-9]*$'); [ -z "$b" ] && b=0; echo "$o $b"; }
 set_on(){ curl -sk -m 4 -X PUT -H "$HDR" -H 'Content-Type: application/json' "$LIGHT/$1" --data "{\"on\":{\"on\":$2}}" >/dev/null 2>&1; }
+set_bri(){ curl -sk -m 4 -X PUT -H "$HDR" -H 'Content-Type: application/json' "$LIGHT/$1" --data "{\"on\":{\"on\":true},\"dimming\":{\"brightness\":$2}}" >/dev/null 2>&1; }
 cstate(){ awk -F'|' -v n="$1" '$1==n{print $2" "$3; exit}' "$CACHE" 2>/dev/null; }
-update_cache(){ t="$DIR/c.tmp"; : > "$t"
-  while IFS='|' read n o b; do if [ "$n" = "$1" ]; then echo "$n|$2|$b" >> "$t"; else echo "$n|$o|$b" >> "$t"; fi; done < "$CACHE"; mv "$t" "$CACHE"; }
+set_cache(){ t="$DIR/c.tmp"; : > "$t"
+  while IFS='|' read n o b; do if [ "$n" = "$1" ]; then echo "$n|$2|$3" >> "$t"; else echo "$n|$o|$b" >> "$t"; fi; done < "$CACHE"; mv "$t" "$CACHE"; }
 load_room(){ : > "$CACHE"
   controls "$CUR" | while IFS=';' read name uuids; do [ -z "$name" ] && continue
     first=${uuids%%,*}; set -- $(get_state "$first"); echo "$name|$1|$2" >> "$CACHE"; done; }
-barstr(){ b=$1; pos=$(( (b + 5) / 10 )); [ "$pos" -lt 1 ] && pos=1; [ "$pos" -gt 10 ] && pos=10
-  o=""; k=1; while [ "$k" -le 10 ]; do if [ "$k" = "$pos" ]; then o="${o}O"; else o="${o}-"; fi; k=$((k+1)); done; printf '%s' "$o"; }
-rowinfo(){ if [ "$1" = on ]; then printf 'ON  %s    ' "$(barstr "$2")"; else printf 'off                 '; fi; }
+barstr(){ b=$1; pos=$(( (b + 2) / 5 )); [ "$pos" -lt 1 ] && pos=1; [ "$pos" -gt "$BARN" ] && pos=$BARN
+  o=""; k=1; while [ "$k" -le "$BARN" ]; do if [ "$k" = "$pos" ]; then o="${o}O"; else o="${o}-"; fi; k=$((k+1)); done; printf '%s' "$o"; }
+draw_row(){ ry=$1; st=$2; br=$3
+  if [ "$st" = on ]; then s="ON "; else s="off"; fi
+  "$FB" $FONT -q -S 4 -y 0 -Y "$ry" -x 22 "$s" 2>/dev/null
+  "$FB" $FONT -q -S 4 -y 0 -Y "$ry" -x $BARCOL "$(barstr "$br")" 2>/dev/null; }
 toggle_fl(){ cur=$(lipc-get-prop -i $P flIntensity 2>/dev/null); [ -z "$cur" ] && cur=0
-  if [ "$cur" -gt 0 ] 2>/dev/null; then SAVED_FL=$cur; lipc-set-prop -i $P flIntensity 0 2>/dev/null; log "flight off (was $cur)"
-  else nv=${SAVED_FL:-15}; lipc-set-prop -i $P flIntensity "$nv" 2>/dev/null; log "flight on ($nv)"; fi; }
+  if [ "$cur" -gt 0 ] 2>/dev/null; then SAVED_FL=$cur; lipc-set-prop -i $P flIntensity 0 2>/dev/null; log "fl off"
+  else nv=${SAVED_FL:-15}; lipc-set-prop -i $P flIntensity "$nv" 2>/dev/null; log "fl on $nv"; fi; }
 ROT=/sys/class/graphics/fb0/rotate; ORIG=$(cat "$ROT" 2>/dev/null); G1=""; G2=""; G3=""; G4=""; WPID=""
 LIGL=com.lab126.winmgr.ligl
 flashclear(){ "$FB" -f -c -q 2>/dev/null; }
-shot(){ gzip -c /dev/fb0 > "/mnt/us/claude-fb-$1.raw.gz" 2>/dev/null; }
 con_off(){ for c in /sys/class/vtconsole/vtcon*/bind; do echo 0 > "$c" 2>/dev/null; done; }
 con_on(){  for c in /sys/class/vtconsole/vtcon*/bind; do echo 1 > "$c" 2>/dev/null; done; }
 accel_off(){ lipc-set-prop -i $LIGL enable_accel 0 2>/dev/null
@@ -62,6 +65,10 @@ cleanup(){ log cleanup; accel_on; con_on
   lipc-set-prop $P preventScreenSaver 0 2>/dev/null
   [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null; "$FB" -c -q 2>/dev/null; }
 trap cleanup INT TERM EXIT; CUR="Living Room"
+measure_bar(){ unset lastRect_Left lastRect_Width
+  eval "$("$FB" $FONT -E -q -S 4 -y 0 -Y 1100 -x $BARCOL "--------------------" 2>/dev/null | grep '^lastRect_')"
+  [ -n "$lastRect_Left" ] && BARL=$lastRect_Left
+  [ -n "$lastRect_Width" ] && BARR=$((BARL + lastRect_Width)); log "bar px $BARL..$BARR"; }
 draw(){
   : > "$ZONES"; "$FB" $FONT -c -q 2>/dev/null
   "$FB" $FONT -q -S 4 -y 0 -Y 26 -x 1 "HUE" 2>/dev/null
@@ -70,7 +77,7 @@ draw(){
   for r in "$@"; do
     if [ "$r" = "$CUR" ]; then label="[$r]"; else label="$r"; fi
     "$FB" $FONT -q -S 4 -y 0 -Y 104 -x $((2 + i*16)) "$label" 2>/dev/null
-    echo "tab|$r||$((i*420))|70|$(((i+1)*420))|185" >> "$ZONES"
+    echo "tab|$r|||$((i*420))|70|$(((i+1)*420))|185|0|0" >> "$ZONES"
     i=$((i + 1))
   done
   "$FB" $FONT -q -S 1 -y 0 -Y 200 -x 1 "------------------------------------------------------------------------------" 2>/dev/null
@@ -79,40 +86,44 @@ draw(){
     [ -z "$name" ] && continue
     set -- $(cstate "$name"); st=$1; br=$2
     "$FB" $FONT -q -S 4 -y 0 -Y $y -x 1 "$name" 2>/dev/null
-    "$FB" $FONT -q -S 4 -y 0 -Y $y -x 24 "$(rowinfo "$st" "$br")" 2>/dev/null
-    echo "light|$name|$uuids|0|$((y - 20))|9999|$((y + 96))|$y" >> "$ZONES"
+    draw_row "$y" "$st" "$br"
+    echo "light|$name|$uuids|$((y - 20))|0|9999|$((y + 96))|$y|$BARL|$BARR" >> "$ZONES"
     y=$((y + 116))
   done
-  "$FB" $FONT -q -S 2 -y -1 -x 1 "tap light=toggle   tap a room name to switch   buttons: exit / reading-light" 2>/dev/null
+  "$FB" $FONT -q -S 2 -y -1 -x 1 "tap name=on/off   tap bar=brightness   tap room=switch   buttons: exit/light" 2>/dev/null
   log "draw done room=$CUR"
 }
 hit(){ lx=$1; ly=$2
-  while IFS='|' read kind name uuids l t r b rowy; do
+  while IFS='|' read kind name uuids t l r b rowy barL barR; do
     [ -z "$kind" ] && continue
     if [ "$lx" -ge "$l" ] && [ "$lx" -le "$r" ] && [ "$ly" -ge "$t" ] && [ "$ly" -le "$b" ]; then
-      case "$kind" in
-        tab) [ "$name" = "$CUR" ] && return 0; CUR="$name"; log "tab -> $name"; load_room; draw; return 0;;
-        light) set -- $(cstate "$name"); cur=$1; br=$2
-          if [ "$cur" = on ]; then nv=false; ns=off; else nv=true; ns=on; fi
-          for u in $(echo "$uuids" | tr ',' ' '); do set_on "$u" "$nv"; done
-          update_cache "$name" "$ns"
-          "$FB" $FONT -q -S 4 -y 0 -Y "$rowy" -x 24 "$(rowinfo "$ns" "$br")" 2>/dev/null
-          log "light $name -> $ns"; return 0;;
-      esac
+      if [ "$kind" = tab ]; then [ "$name" = "$CUR" ] && return 0; CUR="$name"; log "tab -> $name"; load_room; draw; return 0; fi
+      set -- $(cstate "$name"); cur=$1; cbr=$2
+      if [ "$lx" -ge "$barL" ] && [ "$barR" -gt "$barL" ]; then
+        rel=$((lx - barL)); [ "$rel" -lt 0 ] && rel=0; span=$((barR - barL))
+        nb=$(( rel * 100 / span )); nb=$(( (nb + 2) / 5 * 5 )); [ "$nb" -lt 5 ] && nb=5; [ "$nb" -gt 100 ] && nb=100
+        for u in $(echo "$uuids" | tr ',' ' '); do set_bri "$u" "$nb"; done
+        set_cache "$name" on "$nb"; draw_row "$rowy" on "$nb"; log "bri $name -> $nb"
+      else
+        if [ "$cur" = on ]; then nv=false; ns=off; else nv=true; ns=on; fi
+        for u in $(echo "$uuids" | tr ',' ' '); do set_on "$u" "$nv"; done
+        set_cache "$name" "$ns" "$cbr"; draw_row "$rowy" "$ns" "$cbr"; log "toggle $name -> $ns"
+      fi
+      return 0
     fi
   done < "$ZONES"; log "no hit $lx,$ly"; return 0; }
 mkfifo "$FIFO"
 con_off; accel_off
 "$EV" /dev/input/event9 T > "$FIFO" 2>/dev/null & G1=$!
 "$EV" /dev/input/event4 B > "$FIFO" 2>/dev/null & G2=$!
-( sleep 180
+( sleep 300
   accel_on; con_on; lipc-set-prop $P preventScreenSaver 0 2>/dev/null
   [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null; "$FB" -c -q 2>/dev/null
   kill -TERM "$MAINPID" 2>/dev/null; sleep 2; kill -KILL "$MAINPID" 2>/dev/null
   kill -KILL "$G1" "$G2" "$G3" "$G4" 2>/dev/null ) & WPID=$!
 lipc-set-prop $P preventScreenSaver 1 2>/dev/null
 sleep 1; [ -n "$ORIG" ] && echo 1 > "$ROT" 2>/dev/null; sleep 1
-flashclear
+flashclear; measure_bar
 load_room; draw
 cp "$ZONES" /mnt/us/claude-zones.txt 2>/dev/null
 log "loop start"
