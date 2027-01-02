@@ -5,6 +5,13 @@
 # it, draws a sample dashboard, holds 25s, then restores everything. If anything
 # goes wrong the screen comes back on its own after ~25s; a Kindle restart also
 # fully recovers. Hold the Kindle in LANDSCAPE and photograph the screen.
+# Detach from the library process first, so stopping the framework can't kill us
+# mid-way and leave the UI down.
+if [ "$1" != "__go" ]; then
+  setsid sh "$0" __go < /dev/null > /mnt/us/claude-hue-draw.log 2>&1 &
+  exit 0
+fi
+
 FB=/mnt/us/libkh/bin/fbink
 REP=/mnt/us/claude-hue-draw.txt
 ROTS="/sys/class/graphics/fb0/rotate /sys/devices/platform/mxc_epdc_fb/graphics/fb0/rotate"
