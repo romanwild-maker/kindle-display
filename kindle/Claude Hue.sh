@@ -1,8 +1,7 @@
 #!/bin/sh
 # Name: Claude Hue
-# Live Philips Hue remote. Grabs input, keeps screen awake, draws the current
-# room in landscape. Tap a light to toggle, tap a room name to switch, page
-# button to exit. States cached for instant redraw. Wi-Fi must be ON.
+# Live Philips Hue remote. Tap a light to toggle, tap a room name to switch,
+# tap HUE (top-left) or a page button to exit. States cached. Wi-Fi ON.
 FB=/mnt/us/libkh/bin/fbink; EV=/mnt/us/libkh/bin/evgrab; FONT="-F TERMINUS"; P=com.lab126.powerd
 KEY=$(cat /mnt/us/claude-hue-key.txt 2>/dev/null)
 IP=$(cat /mnt/us/claude-hue-ip.txt 2>/dev/null); [ -z "$IP" ] && IP=10.0.0.177
@@ -43,17 +42,18 @@ load_room(){ : > "$CACHE"
 ROT=/sys/class/graphics/fb0/rotate; ORIG=$(cat "$ROT" 2>/dev/null); G1=""; G2=""; WPID=""
 cleanup(){ [ -n "$WPID" ] && kill "$WPID" 2>/dev/null; [ -n "$G1" ] && kill "$G1" 2>/dev/null; [ -n "$G2" ] && kill "$G2" 2>/dev/null
   lipc-set-prop $P preventScreenSaver 0 2>/dev/null; [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null; }
-trap cleanup INT TERM EXIT; CUR="Living Room"
+trap cleanup INT TERM EXIT; CUR="Living Room"; TABW=420
 draw(){
   : > "$ZONES"; "$FB" $FONT -c -q 2>/dev/null
   "$FB" $FONT -q -S 5 -y 0 -Y 26 -x 1 "HUE" 2>/dev/null
-  rl=$(printf %s "$CUR" | wc -c); "$FB" $FONT -q -S 5 -y 0 -Y 26 -x -$((rl+1)) "$CUR" 2>/dev/null
-  col=2; oIFS=$IFS; IFS='|'
+  echo "exit|HUE||0|0|240|96" >> "$ZONES"
+  i=0; oIFS=$IFS; IFS='|'
   for r in $ROOMS; do
+    sx=$((i * TABW))
     if [ "$r" = "$CUR" ]; then inv="-C WHITE -B BLACK"; else inv=""; fi
-    eval "$("$FB" $FONT -E $inv -q -S 3 -y 0 -Y 120 -x $col "$r" 2>/dev/null | grep '^lastRect_')"
-    echo "tab|$r||$((lastRect_Left-10))|$((lastRect_Top-34))|$((lastRect_Left+lastRect_Width+10))|$((lastRect_Top+lastRect_Height+34))" >> "$ZONES"
-    n=$(printf %s "$r" | wc -c); col=$((col + n + 3))
+    "$FB" $FONT $inv -q -S 3 -y 0 -Y 120 -X $((sx + 14)) "$r" 2>/dev/null
+    echo "tab|$r||$sx|86|$((sx + TABW))|200" >> "$ZONES"
+    i=$((i + 1))
   done
   IFS=$oIFS
   y=250
@@ -63,22 +63,24 @@ draw(){
     if [ "$st" = on ]; then info="ON    ${br}%"; else info="off"; fi
     "$FB" $FONT -q -S 4 -y 0 -Y $y -x 1 "$name" 2>/dev/null
     "$FB" $FONT -q -S 4 -y 0 -Y $y -x 26 "$info" 2>/dev/null
-    echo "light|$name|$uuids|0|$((y-24))|9999|$((y+94))" >> "$ZONES"
-    y=$((y+118))
+    echo "light|$name|$uuids|0|$((y - 24))|9999|$((y + 94))" >> "$ZONES"
+    y=$((y + 118))
   done
-  "$FB" $FONT -q -S 2 -y -1 -x 1 "tap a light to toggle   tap a room to switch   page button to exit" 2>/dev/null
+  "$FB" $FONT -q -S 2 -y -1 -x 1 "tap light = toggle   tap room = switch   tap HUE or page button = exit" 2>/dev/null
 }
 hit(){ lx=$1; ly=$2
   while IFS='|' read kind name uuids l t r b; do
     [ -z "$kind" ] && continue
     if [ "$lx" -ge "$l" ] && [ "$lx" -le "$r" ] && [ "$ly" -ge "$t" ] && [ "$ly" -le "$b" ]; then
-      if [ "$kind" = tab ]; then CUR="$name"; log "tab $name"; load_room; draw; return
-      else set -- $(cstate "$name"); if [ "$1" = on ]; then nv=false; ns=off; else nv=true; ns=on; fi
-        for u in $(echo "$uuids" | tr ',' ' '); do set_on "$u" "$nv"; done
-        update_cache "$name" "$ns"; log "light $name -> $ns"; draw; return
-      fi
+      case "$kind" in
+        exit) log "exit via HUE touch"; return 42;;
+        tab) CUR="$name"; log "tab -> $name"; load_room; draw; return 0;;
+        light) set -- $(cstate "$name"); if [ "$1" = on ]; then nv=false; ns=off; else nv=true; ns=on; fi
+          for u in $(echo "$uuids" | tr ',' ' '); do set_on "$u" "$nv"; done
+          update_cache "$name" "$ns"; log "light $name -> $ns"; draw; return 0;;
+      esac
     fi
-  done < "$ZONES"; log "no hit $lx,$ly"; }
+  done < "$ZONES"; log "no hit $lx,$ly"; return 0; }
 mkfifo "$FIFO"
 "$EV" /dev/input/event9 T > "$FIFO" 2>/dev/null & G1=$!
 "$EV" /dev/input/event4 B > "$FIFO" 2>/dev/null & G2=$!
@@ -86,12 +88,20 @@ mkfifo "$FIFO"
 lipc-set-prop $P preventScreenSaver 1 2>/dev/null
 sleep 1; [ -n "$ORIG" ] && echo 1 > "$ROT" 2>/dev/null; sleep 1
 load_room; draw
+# --- one-time diagnostics so Claude can see what rendered ---
+cp "$ZONES" /mnt/us/claude-zones.txt 2>/dev/null
+{ echo "virtual_size=$(cat /sys/class/graphics/fb0/virtual_size 2>/dev/null)"
+  echo "bpp=$(cat /sys/class/graphics/fb0/bits_per_pixel 2>/dev/null)"
+  echo "stride=$(cat /sys/class/graphics/fb0/stride 2>/dev/null)"
+  echo "rotate=$(cat /sys/class/graphics/fb0/rotate 2>/dev/null)"; } > /mnt/us/claude-fbinfo.txt 2>&1
+gzip -c /dev/fb0 > /mnt/us/claude-fb.raw.gz 2>/dev/null
+log "diagnostics dumped"
 tx=-1; ty=-1; down=0
 while read lbl t c v; do
-  if [ "$lbl" = B ]; then [ "$t" = 1 ] && [ "$v" = 1 ] && break; continue; fi
+  if [ "$lbl" = B ]; then log "BTN t=$t c=$c v=$v"; [ "$t" = 1 ] && [ "$v" = 1 ] && break; continue; fi
   if [ "$t" = 1 ] && [ "$c" = 330 ]; then
     if [ "$v" = 1 ]; then down=1; tx=-1; ty=-1
-    else if [ "$down" = 1 ] && [ "$tx" -ge 0 ] && [ "$ty" -ge 0 ]; then lx=$ty; ly=$((1258 - tx)); log "tap $tx,$ty -> $lx,$ly"; hit "$lx" "$ly"; fi; down=0; fi
+    else if [ "$down" = 1 ] && [ "$tx" -ge 0 ] && [ "$ty" -ge 0 ]; then lx=$ty; ly=$((1258 - tx)); log "tap $tx,$ty -> $lx,$ly"; hit "$lx" "$ly"; [ "$?" = 42 ] && break; fi; down=0; fi
   elif [ "$t" = 3 ] && [ "$c" = 53 ]; then tx=$v
   elif [ "$t" = 3 ] && [ "$c" = 54 ]; then ty=$v
   fi
