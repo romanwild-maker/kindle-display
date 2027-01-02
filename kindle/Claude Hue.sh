@@ -48,13 +48,13 @@ cleanup(){ log cleanup; shot exit; [ -n "$WPID" ] && kill "$WPID" 2>/dev/null
 trap cleanup INT TERM EXIT; CUR="Living Room"
 draw(){
   : > "$ZONES"; "$FB" $FONT -c -q 2>/dev/null
-  "$FB" $FONT -q -S 5 -Y 40 -x 1 "HUE" 2>/dev/null
-  "$FB" $FONT -q -S 3 -Y 60 -x 14 "$CUR" 2>/dev/null
+  "$FB" $FONT -q -S 5 -y 0 -Y 40 -x 1 "HUE" 2>/dev/null
+  "$FB" $FONT -q -S 3 -y 0 -Y 60 -x 14 "$CUR" 2>/dev/null
   echo "exit|HUE||0|0|320|120" >> "$ZONES"
   i=0; oIFS=$IFS; IFS='|'
   for r in $ROOMS; do
     if [ "$r" = "$CUR" ]; then label="> $r"; else label="$r"; fi
-    "$FB" $FONT -q -S 3 -Y 180 -x $((1 + i*13)) "$label" 2>/dev/null
+    "$FB" $FONT -q -S 3 -y 0 -Y 180 -x $((1 + i*13)) "$label" 2>/dev/null
     echo "tab|$r||$((i*316))|130|$(((i+1)*316))|250" >> "$ZONES"
     i=$((i + 1))
   done
@@ -64,8 +64,8 @@ draw(){
     [ -z "$name" ] && continue
     set -- $(cstate "$name"); st=$1; br=$2
     if [ "$st" = on ]; then info="ON  ${br}%"; else info="off"; fi
-    "$FB" $FONT -q -S 4 -Y $y -x 1 "$name" 2>/dev/null
-    "$FB" $FONT -q -S 4 -Y $y -x 21 "$info" 2>/dev/null
+    "$FB" $FONT -q -S 4 -y 0 -Y $y -x 1 "$name" 2>/dev/null
+    "$FB" $FONT -q -S 4 -y 0 -Y $y -x 21 "$info" 2>/dev/null
     echo "light|$name|$uuids|0|$((y - 50))|9999|$((y + 100))" >> "$ZONES"
     y=$((y + 150))
   done
