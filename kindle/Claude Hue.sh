@@ -77,7 +77,7 @@ draw(){
   for r in "$@"; do
     if [ "$r" = "$CUR" ]; then label="[$r]"; else label="$r"; fi
     "$FB" $FONT -q -S 4 -y 0 -Y 104 -x $((2 + i*16)) "$label" 2>/dev/null
-    echo "tab|$r|||$((i*420))|70|$(((i+1)*420))|185|0|0" >> "$ZONES"
+    echo "tab|$r||70|$((i*420))|$(((i+1)*420))|185|0|0" >> "$ZONES"
     i=$((i + 1))
   done
   "$FB" $FONT -q -S 1 -y 0 -Y 200 -x 1 "------------------------------------------------------------------------------" 2>/dev/null
@@ -126,6 +126,7 @@ sleep 1; [ -n "$ORIG" ] && echo 1 > "$ROT" 2>/dev/null; sleep 1
 flashclear; measure_bar
 load_room; draw
 cp "$ZONES" /mnt/us/claude-zones.txt 2>/dev/null
+gzip -c /dev/fb0 > /mnt/us/claude-fb-start.raw.gz 2>/dev/null
 log "loop start"
 tx=-1; ty=-1; down=0
 while read lbl t c v; do
