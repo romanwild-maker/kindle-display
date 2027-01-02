@@ -79,19 +79,21 @@ measure_div(){ unset lastRect_Width
   per=$(( ${lastRect_Width:-80} / 10 )); [ "$per" -lt 1 ] && per=1
   nd=$(( 1665 / per )); d=""; k=0; while [ "$k" -lt "$nd" ]; do d="${d}-"; k=$((k+1)); done
   [ -n "$d" ] && DIV="$d"; log "div $nd per=$per"; }
+rule(){ "$FB" $FONT -q -S 1 -y 0 -Y "$1" -x 1 -- "$DIV" 2>/dev/null; }
 draw(){
   : > "$ZONES"; "$FB" $FONT -c -q 2>/dev/null
   "$FB" $FONT -q -S 4 -y 0 -Y 26 -x 1 -- "HUE" 2>/dev/null
+  rule 84
   oIFS=$IFS; IFS='|'; set -- $ROOMS; IFS=$oIFS
   i=0
   for r in "$@"; do
-    if [ "$r" = "$CUR" ]; then label="[$r]"; else label="$r"; fi
-    "$FB" $FONT -q -S 4 -y 0 -Y 104 -x $((2 + i*16)) -- "$label" 2>/dev/null
-    echo "tab|$r||70|$((i*420))|$(((i+1)*420))|185|0|0" >> "$ZONES"
+    if [ "$r" = "$CUR" ]; then label="[$r]"; else label=" $r"; fi
+    "$FB" $FONT -q -S 4 -y 0 -Y 112 -x $((1 + i*16)) -- "$label" 2>/dev/null
+    echo "tab|$r||90|$((i*420))|$(((i+1)*420))|180|0|0" >> "$ZONES"
     i=$((i + 1))
   done
-  "$FB" $FONT -q -S 1 -y 0 -Y 200 -x 1 -- "$DIV" 2>/dev/null
-  y=250
+  rule 190
+  y=240
   controls "$CUR" | while IFS=';' read name uuids; do
     [ -z "$name" ] && continue
     set -- $(cstate "$name"); st=$1; br=$2
@@ -101,14 +103,15 @@ draw(){
     y=$((y + 116))
   done
   nlamp=$(controls "$CUR" | grep -c ';')
-  ay=$((250 + nlamp * 116 + 16))
-  "$FB" $FONT -q -S 1 -y 0 -Y $ay -x 1 -- "$DIV" 2>/dev/null
-  ly=$((ay + 46))
+  ay=$((240 + nlamp * 116 + 14))
+  rule $ay
+  ly=$((ay + 44))
   "$FB" $FONT -q -S 4 -y 0 -Y $ly -x 1 -- "All Lights" 2>/dev/null
   "$FB" $FONT -q -S 4 -y 0 -Y $ly -x 20 -- "[ ON ]" 2>/dev/null
   "$FB" $FONT -q -S 4 -y 0 -Y $ly -x 29 -- "[ OFF ]" 2>/dev/null
   echo "allon|||$((ly - 24))|540|800|$((ly + 96))|0|0|0" >> "$ZONES"
   echo "alloff|||$((ly - 24))|800|1150|$((ly + 96))|0|0|0" >> "$ZONES"
+  rule $((ly + 70))
   "$FB" $FONT -q -S 2 -y -1 -x 1 -- "tap name=on/off   tap bar=brightness   tap room=switch   buttons: exit/light" 2>/dev/null
   log "draw done room=$CUR"
 }
