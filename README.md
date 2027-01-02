@@ -1,13 +1,15 @@
-# kindle-display
+# Kindle Claude Hue
 
-Turning an old **jailbroken Kindle Oasis 2** into an always-on e-ink appliance.
+A live, touch-driven **Philips Hue remote** that runs entirely on a jailbroken
+**Kindle Oasis 2**. Rooms across the top, per-lamp on/off, tappable 20-segment
+brightness bars, a per-room all-lights switch, and the page buttons wired to
+exit / toggle the reading light. All on e-ink, fully on-device, no companion server.
 
-Two things live here:
-
-1. **Claude Hue** — a live, touch-driven **Philips Hue remote** that runs entirely on the Kindle (the main, finished piece).
-2. **Daily display** — an e-ink page (date, weather, a daily thought) rendered via GitHub Actions to GitHub Pages and pulled down by the device (the original idea; scaffolding is in `build.py` / `render.py` / `template.html` / `site/`).
-
-This README focuses on **Claude Hue**, since that's where the real work went.
+> **About the repo name:** it's called `kindle-display` after the *original* idea —
+> an always-on e-ink info screen (date, weather, a daily thought). We trailed off into
+> the Hue remote instead and never built that, so it's parked as a **future project**.
+> A bit of leftover scaffolding for it still lives in `build.py` / `render.py` /
+> `template.html` / `site/`, but everything that matters here is the Hue remote.
 
 ---
 
