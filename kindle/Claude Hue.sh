@@ -1,15 +1,15 @@
 #!/bin/sh
 # Name: Claude Hue
-# Hue remote. Landscape, auto-rotate disabled, console disabled (no garble),
-# fast per-row updates. Tap light=toggle, room=switch, HUE/page button=exit.
-exec >/dev/null 2>&1   # keep all stray output off the framebuffer console
+# Hue remote. Landscape, no auto-rotate, no console garble, fast per-row updates.
+# Page buttons: 104=exit, 109=toggle reading light. Tap light=toggle, room=switch.
+exec >/dev/null 2>&1
 FB=/mnt/us/libkh/bin/fbink; EV=/mnt/us/libkh/bin/evgrab; FONT="-F TERMINUS"; P=com.lab126.powerd
 KEY=$(cat /mnt/us/claude-hue-key.txt 2>/dev/null)
 IP=$(cat /mnt/us/claude-hue-ip.txt 2>/dev/null); [ -z "$IP" ] && IP=10.0.0.177
 HDR="hue-application-key: $KEY"; LIGHT="https://$IP/clip/v2/resource/light"
 DIR=/tmp/claudehue; FIFO=$DIR/ev; ZONES=$DIR/zones; CACHE=$DIR/cache; LOG=/mnt/us/claude-hue.log
 rm -rf "$DIR"; mkdir -p "$DIR"; : > "$LOG"; log(){ echo "$(date +%H:%M:%S) $*" >> "$LOG"; }; MAINPID=$$
-ROOMS="Living Room|Bedroom|Office|Balcony"
+ROOMS="Living Room|Bedroom|Office|Balcony"; SAVED_FL=""
 controls(){
  case "$1" in
   "Living Room") printf '%s\n' \
@@ -40,6 +40,9 @@ update_cache(){ t="$DIR/c.tmp"; : > "$t"
 load_room(){ : > "$CACHE"
   controls "$CUR" | while IFS=';' read name uuids; do [ -z "$name" ] && continue
     first=${uuids%%,*}; set -- $(get_state "$first"); echo "$name|$1|$2" >> "$CACHE"; done; }
+toggle_fl(){ cur=$(lipc-get-prop -i $P flIntensity 2>/dev/null); [ -z "$cur" ] && cur=0
+  if [ "$cur" -gt 0 ] 2>/dev/null; then SAVED_FL=$cur; lipc-set-prop -i $P flIntensity 0 2>/dev/null; log "flight off (was $cur)"
+  else nv=${SAVED_FL:-80}; lipc-set-prop -i $P flIntensity "$nv" 2>/dev/null; log "flight on ($nv)"; fi; }
 ROT=/sys/class/graphics/fb0/rotate; ORIG=$(cat "$ROT" 2>/dev/null); G1=""; G2=""; G3=""; G4=""; WPID=""
 LIGL=com.lab126.winmgr.ligl
 flashclear(){ "$FB" -f -c -q 2>/dev/null; }
@@ -60,25 +63,25 @@ trap cleanup INT TERM EXIT; CUR="Living Room"
 draw(){
   : > "$ZONES"; "$FB" $FONT -c -q 2>/dev/null
   "$FB" $FONT -q -S 5 -y 0 -Y 26 -x 1 "HUE" 2>/dev/null
-  echo "exit|HUE||0|0|240|96" >> "$ZONES"
   i=0; oIFS=$IFS; IFS='|'
   for r in $ROOMS; do
-    if [ "$r" = "$CUR" ]; then label="[$r]"; else label=" $r "; fi
-    "$FB" $FONT -q -S 3 -y 0 -Y 130 -x $((2 + i*17)) "$label" 2>/dev/null
-    echo "tab|$r||$((i*420))|96|$(((i+1)*420))|210" >> "$ZONES"
+    if [ "$r" = "$CUR" ]; then label="[$r]"; else label="$r"; fi
+    "$FB" $FONT -q -S 4 -y 0 -Y 120 -x $((1 + i*14)) "$label" 2>/dev/null; rc=$?
+    [ "$i" = 0 ] && log "tab0 draw rc=$rc"
+    echo "tab|$r||$((i*420))|90|$(((i+1)*420))|215" >> "$ZONES"
     i=$((i + 1))
   done
   IFS=$oIFS
-  y=260
+  y=280
   controls "$CUR" | while IFS=';' read name uuids; do
     [ -z "$name" ] && continue
     set -- $(cstate "$name"); st=$1; br=$2
     "$FB" $FONT -q -S 4 -y 0 -Y $y -x 1 "$name" 2>/dev/null
     "$FB" $FONT -q -S 4 -y 0 -Y $y -x 26 "$(rowinfo "$st" "$br")" 2>/dev/null
     echo "light|$name|$uuids|0|$((y - 24))|9999|$((y + 94))|$y" >> "$ZONES"
-    y=$((y + 118))
+    y=$((y + 116))
   done
-  "$FB" $FONT -q -S 2 -y -1 -x 1 "tap light=toggle   tap room above=switch   tap HUE or page button=exit" 2>/dev/null
+  "$FB" $FONT -q -S 2 -y -1 -x 1 "tap light=toggle   tap a room name to switch   buttons: exit / reading-light" 2>/dev/null
   log "draw done room=$CUR"
 }
 hit(){ lx=$1; ly=$2
@@ -86,7 +89,6 @@ hit(){ lx=$1; ly=$2
     [ -z "$kind" ] && continue
     if [ "$lx" -ge "$l" ] && [ "$lx" -le "$r" ] && [ "$ly" -ge "$t" ] && [ "$ly" -le "$b" ]; then
       case "$kind" in
-        exit) log "exit via HUE touch"; return 42;;
         tab) CUR="$name"; log "tab -> $name"; flashclear; load_room; draw; return 0;;
         light) set -- $(cstate "$name"); cur=$1; br=$2
           if [ "$cur" = on ]; then nv=false; ns=off; else nv=true; ns=on; fi
@@ -101,7 +103,7 @@ mkfifo "$FIFO"
 con_off; accel_off
 "$EV" /dev/input/event9 T > "$FIFO" 2>/dev/null & G1=$!
 "$EV" /dev/input/event4 B > "$FIFO" 2>/dev/null & G2=$!
-( sleep 60
+( sleep 180
   accel_on; con_on; lipc-set-prop $P preventScreenSaver 0 2>/dev/null
   [ -n "$ORIG" ] && echo "$ORIG" > "$ROT" 2>/dev/null; "$FB" -c -q 2>/dev/null
   kill -TERM "$MAINPID" 2>/dev/null; sleep 2; kill -KILL "$MAINPID" 2>/dev/null
@@ -115,10 +117,15 @@ shot start
 log "loop start"
 tx=-1; ty=-1; down=0
 while read lbl t c v; do
-  if [ "$lbl" = B ]; then log "BTN t=$t c=$c v=$v"; [ "$t" = 1 ] && [ "$v" = 1 ] && break; continue; fi
+  if [ "$lbl" = B ]; then
+    log "BTN t=$t c=$c v=$v"
+    if [ "$t" = 1 ] && [ "$v" = 1 ]; then
+      if [ "$c" = 104 ]; then break; elif [ "$c" = 109 ]; then toggle_fl; fi
+    fi; continue
+  fi
   if [ "$lbl" = T ] && [ "$t" = 1 ] && [ "$c" = 330 ]; then
     if [ "$v" = 1 ]; then down=1; tx=-1; ty=-1
-    else if [ "$down" = 1 ] && [ "$tx" -ge 0 ] && [ "$ty" -ge 0 ]; then lx=$ty; ly=$((1258 - tx)); log "tap $tx,$ty -> $lx,$ly"; hit "$lx" "$ly"; [ "$?" = 42 ] && break; fi; down=0; fi
+    else if [ "$down" = 1 ] && [ "$tx" -ge 0 ] && [ "$ty" -ge 0 ]; then lx=$ty; ly=$((1258 - tx)); log "tap $tx,$ty -> $lx,$ly"; hit "$lx" "$ly"; fi; down=0; fi
   elif [ "$lbl" = T ] && [ "$t" = 3 ] && [ "$c" = 53 ]; then tx=$v
   elif [ "$lbl" = T ] && [ "$t" = 3 ] && [ "$c" = 54 ]; then ty=$v
   fi
