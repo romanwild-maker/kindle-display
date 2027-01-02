@@ -83,7 +83,7 @@ rule(){ "$FB" $FONT -q -S 1 -y 0 -Y "$1" -x 1 -- "$DIV" 2>/dev/null; }
 draw(){
   : > "$ZONES"; "$FB" $FONT -c -q 2>/dev/null
   "$FB" $FONT -q -S 4 -y 0 -Y 26 -x 1 -- "HUE" 2>/dev/null
-  rule 98
+  rule 108
   oIFS=$IFS; IFS='|'; set -- $ROOMS; IFS=$oIFS
   i=0
   for r in "$@"; do
@@ -92,8 +92,8 @@ draw(){
     echo "tab|$r||108|$((i*420))|$(((i+1)*420))|210|0|0" >> "$ZONES"
     i=$((i + 1))
   done
-  rule 206
-  y=254
+  rule 236
+  y=264
   controls "$CUR" | while IFS=';' read name uuids; do
     [ -z "$name" ] && continue
     set -- $(cstate "$name"); st=$1; br=$2
@@ -103,7 +103,7 @@ draw(){
     y=$((y + 116))
   done
   nlamp=$(controls "$CUR" | grep -c ';')
-  ay=$((254 + nlamp * 116 + 14))
+  ay=$((264 + nlamp * 116 + 14))
   rule $ay
   ly=$((ay + 44))
   "$FB" $FONT -q -S 4 -y 0 -Y $ly -x 1 -- "All Lights" 2>/dev/null
