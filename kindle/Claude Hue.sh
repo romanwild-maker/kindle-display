@@ -42,7 +42,7 @@ load_room(){ : > "$CACHE"
     first=${uuids%%,*}; set -- $(get_state "$first"); echo "$name|$1|$2" >> "$CACHE"; done; }
 toggle_fl(){ cur=$(lipc-get-prop -i $P flIntensity 2>/dev/null); [ -z "$cur" ] && cur=0
   if [ "$cur" -gt 0 ] 2>/dev/null; then SAVED_FL=$cur; lipc-set-prop -i $P flIntensity 0 2>/dev/null; log "flight off (was $cur)"
-  else nv=${SAVED_FL:-80}; lipc-set-prop -i $P flIntensity "$nv" 2>/dev/null; log "flight on ($nv)"; fi; }
+  else nv=${SAVED_FL:-15}; lipc-set-prop -i $P flIntensity "$nv" 2>/dev/null; log "flight on ($nv)"; fi; }
 ROT=/sys/class/graphics/fb0/rotate; ORIG=$(cat "$ROT" 2>/dev/null); G1=""; G2=""; G3=""; G4=""; WPID=""
 LIGL=com.lab126.winmgr.ligl
 flashclear(){ "$FB" -f -c -q 2>/dev/null; }
@@ -63,14 +63,14 @@ trap cleanup INT TERM EXIT; CUR="Living Room"
 draw(){
   : > "$ZONES"; "$FB" $FONT -c -q 2>/dev/null
   "$FB" $FONT -q -S 3 -y 0 -Y 44 -x 1 "HUE" 2>/dev/null
-  i=0; oIFS=$IFS; IFS='|'
-  for r in $ROOMS; do
+  oIFS=$IFS; IFS='|'; set -- $ROOMS; IFS=$oIFS
+  i=0
+  for r in "$@"; do
     if [ "$r" = "$CUR" ]; then label="[$r]"; else label="$r"; fi
     "$FB" $FONT -q -S 4 -y 0 -Y 30 -x $((6 + i*13)) "$label" 2>/dev/null
     echo "tab|$r||$((i*420))|0|$(((i+1)*420))|150" >> "$ZONES"
     i=$((i + 1))
   done
-  IFS=$oIFS
   "$FB" $FONT -q -S 1 -y 0 -Y 200 -x 1 "------------------------------------------------------------------------------" 2>/dev/null
   y=250
   controls "$CUR" | while IFS=';' read name uuids; do
