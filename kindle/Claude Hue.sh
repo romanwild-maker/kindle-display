@@ -1,7 +1,7 @@
 #!/bin/sh
 # Name: Claude Hue
-# Hue remote. Landscape, no auto-rotate, no console garble, fast per-row updates.
-# Page buttons: 104=exit, 109=toggle reading light. Tap light=toggle, room=switch.
+# Hue remote. Room names across the TOP bar. Landscape, no auto-rotate/console.
+# Page buttons: 104=exit, 109=toggle reading light. Tap room=switch, light=toggle.
 exec >/dev/null 2>&1
 FB=/mnt/us/libkh/bin/fbink; EV=/mnt/us/libkh/bin/evgrab; FONT="-F TERMINUS"; P=com.lab126.powerd
 KEY=$(cat /mnt/us/claude-hue-key.txt 2>/dev/null)
@@ -62,23 +62,23 @@ cleanup(){ log cleanup; shot exit; accel_on; con_on
 trap cleanup INT TERM EXIT; CUR="Living Room"
 draw(){
   : > "$ZONES"; "$FB" $FONT -c -q 2>/dev/null
-  "$FB" $FONT -q -S 5 -y 0 -Y 26 -x 1 "HUE" 2>/dev/null
+  "$FB" $FONT -q -S 3 -y 0 -Y 44 -x 1 "HUE" 2>/dev/null
   i=0; oIFS=$IFS; IFS='|'
   for r in $ROOMS; do
     if [ "$r" = "$CUR" ]; then label="[$r]"; else label="$r"; fi
-    "$FB" $FONT -q -S 4 -y 0 -Y 120 -x $((1 + i*14)) "$label" 2>/dev/null; rc=$?
-    [ "$i" = 0 ] && log "tab0 draw rc=$rc"
-    echo "tab|$r||$((i*420))|90|$(((i+1)*420))|215" >> "$ZONES"
+    "$FB" $FONT -q -S 4 -y 0 -Y 30 -x $((6 + i*13)) "$label" 2>/dev/null
+    echo "tab|$r||$((i*420))|0|$(((i+1)*420))|150" >> "$ZONES"
     i=$((i + 1))
   done
   IFS=$oIFS
-  y=280
+  "$FB" $FONT -q -S 1 -y 0 -Y 200 -x 1 "------------------------------------------------------------------------------" 2>/dev/null
+  y=250
   controls "$CUR" | while IFS=';' read name uuids; do
     [ -z "$name" ] && continue
     set -- $(cstate "$name"); st=$1; br=$2
     "$FB" $FONT -q -S 4 -y 0 -Y $y -x 1 "$name" 2>/dev/null
     "$FB" $FONT -q -S 4 -y 0 -Y $y -x 26 "$(rowinfo "$st" "$br")" 2>/dev/null
-    echo "light|$name|$uuids|0|$((y - 24))|9999|$((y + 94))|$y" >> "$ZONES"
+    echo "light|$name|$uuids|0|$((y - 20))|9999|$((y + 96))|$y" >> "$ZONES"
     y=$((y + 116))
   done
   "$FB" $FONT -q -S 2 -y -1 -x 1 "tap light=toggle   tap a room name to switch   buttons: exit / reading-light" 2>/dev/null
@@ -89,7 +89,7 @@ hit(){ lx=$1; ly=$2
     [ -z "$kind" ] && continue
     if [ "$lx" -ge "$l" ] && [ "$lx" -le "$r" ] && [ "$ly" -ge "$t" ] && [ "$ly" -le "$b" ]; then
       case "$kind" in
-        tab) CUR="$name"; log "tab -> $name"; flashclear; load_room; draw; return 0;;
+        tab) [ "$name" = "$CUR" ] && return 0; CUR="$name"; log "tab -> $name"; flashclear; load_room; draw; return 0;;
         light) set -- $(cstate "$name"); cur=$1; br=$2
           if [ "$cur" = on ]; then nv=false; ns=off; else nv=true; ns=on; fi
           for u in $(echo "$uuids" | tr ',' ' '); do set_on "$u" "$nv"; done
