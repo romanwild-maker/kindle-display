@@ -9,7 +9,7 @@ IP=$(cat /mnt/us/claude-hue-ip.txt 2>/dev/null); [ -z "$IP" ] && IP=10.0.0.177
 HDR="hue-application-key: $KEY"; LIGHT="https://$IP/clip/v2/resource/light"
 DIR=/tmp/claudehue; FIFO=$DIR/ev; ZONES=$DIR/zones; CACHE=$DIR/cache; LOG=/mnt/us/claude-hue.log
 rm -rf "$DIR"; mkdir -p "$DIR"; : > "$LOG"; log(){ echo "$(date +%H:%M:%S) $*" >> "$LOG"; }; MAINPID=$$
-ROOMS="Living Room|Bedroom|Office"; SAVED_FL=""; BARCOL=27; BARN=20; BARL=810; BARR=1410
+ROOMS="Living Room|Office|Bedroom"; SAVED_FL=""; BARCOL=27; BARN=20; BARL=810; BARR=1410
 controls(){
  case "$1" in
   "Living Room") printf '%s\n' \
