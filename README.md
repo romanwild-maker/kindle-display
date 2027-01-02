@@ -5,6 +5,8 @@ A live, touch-driven **Philips Hue remote** that runs entirely on a jailbroken
 brightness bars, a per-room all-lights switch, and the page buttons wired to
 exit / toggle the reading light. All on e-ink, fully on-device, no companion server.
 
+![Kindle Claude Hue — live demo](assets/demo.gif)
+
 > **About the repo name:** it's called `kindle-display` after the *original* idea —
 > an always-on e-ink info screen (date, weather, a daily thought). We trailed off into
 > the Hue remote instead and never built that, so it's parked as a **future project**.
